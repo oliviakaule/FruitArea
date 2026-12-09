@@ -47,6 +47,7 @@ Tip: Tilføj `#pladsen`, `#mall`, `#cafe`, `#kontor`, `#boblehusene` eller `#str
 - Spørg om job / stop vagten: F
 - Indret lejligheden (møbelkatalog): B
 - Telefon: P
+- Kort: M
 - Drej møbel / flyt møbel / se en anden vare: R · læg møbel på lager: Q
 - Kamera: træk med musen, zoom med musehjulet
 - På telefon/tablet: knapperne nederst på skærmen
