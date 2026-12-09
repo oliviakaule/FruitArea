@@ -12,7 +12,7 @@ import { buildTransit } from './transit.js';
 import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools } from './city.js';
 import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
 import { createFurnishers, CATALOG, byId, SCREEN } from './furnish.js';
 import { createService } from './jobplay.js';
@@ -395,7 +395,7 @@ const cab = (() => {
   g.visible = false; g.userData.dyn = true; scene.add(g); return g;
 })();
 let lift = null;
-const floorLabel = (e, y) => { const n = Math.round((y - e.base) / e.fh) + 1; return n < 1 ? (e.home ? 'Lobbyen' : 'Stueetagen') : `${n}. sal`; };
+const floorLabel = (e, y) => { if (e.label) return e.label(y); const n = Math.round((y - e.base) / e.fh) + 1; return n < 1 ? (e.home ? 'Lobbyen' : 'Stueetagen') : `${n}. sal`; };
 function ride(e, up) {
   standUp();
   const [from, to] = up ? [e.lobby, e.flat] : [e.flat, e.lobby], [y0, y1] = up ? [e.y0, e.floorY] : [e.floorY, e.y0];
@@ -408,7 +408,8 @@ function ride(e, up) {
 function endRide() {
   const { e, up } = lift; lift = null; cab.visible = false;
   for (const m of e.shell || []) { if (m.material.map) { m.material.transparent = false; m.material.opacity = 1; m.material.depthWrite = true; m.material.needsUpdate = true; } else m.visible = true; }
-  if (e.home) toast(up ? `Velkommen hjem! Du bor på ${e.floorNo}. sal i ${e.name}. Tryk B for at indrette.` : `Du er nede i lobbyen i ${e.name}.`);
+  if (e.roof) toast(up ? 'Velkommen på tagterrassen! Hop i poolen eller boblebadet. 🏊' : 'Du er tilbage i dit penthouse.');
+  else if (e.home) toast(up ? `Velkommen hjem! Du er på ${e.floorNo}. sal i ${e.name}. Tryk B for at indrette.` : `Du er nede i lobbyen i ${e.name}.`);
   else toast(up ? `Velkommen på ${floorLabel(e, e.floorY)} i ${e.name}.` : `Du er i stueetagen i ${e.name}.`);
 }
 function currentAction() {
@@ -429,10 +430,15 @@ function currentAction() {
   } };
   { const wp = employer && wpById(employer);
     if (wp && wp.kind === 'serve' && !working && near2(wp.work.x, wp.work.z, 1.6) && Math.abs(fy - wp.y) < 1.5) return { text: 'E: Start vagten', run: () => { working = wp; service.start(wp); return `Vagten er startet hos ${wp.place}. Tag imod kundernes ordrer${wp.seats.length ? ', og server for gæsterne ved bordene' : ''}.`; } }; }
-  for (const e of elevators) {
-    if (e.home && !owned.has(e.flatId) && near2(...e.lobby, 2.2) && P.y < e.floorY - 2) { const hf = homeFlats.find((f) => f.id === e.flatId); return { text: `Lejligheden på ${e.floorNo}. sal er til salg: ${hf.price} kr. Køb den på din telefon (P)` }; }
-    if (near2(...e.lobby, 2.2) && P.y < e.floorY - 2) return { text: e.home ? `E: Tag elevatoren op til din lejlighed (${e.floorNo}. sal)` : `E: Tag elevatoren op (${floorLabel(e, e.floorY)})`, run: () => { ride(e, true); return null; } };
-    if (near2(...e.flat, 2.2) && Math.abs(P.y - 0.7 - e.floorY) < 1) return { text: e.home ? 'E: Tag elevatoren ned til lobbyen' : 'E: Tag elevatoren ned', run: () => { ride(e, false); return null; } };
+  { // den nærmeste elevator
+    const dd = (q) => Math.hypot(q[0] - P.x, q[1] - P.z);
+    const opts = elevators.flatMap((e) => [[e, true, dd(e.lobby), Math.abs(fy - e.y0) < 1.5], [e, false, dd(e.flat), Math.abs(fy - e.floorY) < 1]]).filter((o) => o[3] && o[2] < 2.2).sort((a, b) => a[2] - b[2]);
+    if (opts.length) {
+      const [e, up] = opts[0], hf = e.home && homeFlats.find((f) => f.id === e.flatId), what = hf?.pent ? 'dit penthouse' : 'din lejlighed';
+      if (up && e.home && !owned.has(e.flatId)) return { text: `${hf.pent ? 'Penthouset' : 'Lejligheden'} på ${e.floorNo}. sal er til salg: ${hf.price} kr. Køb den på din telefon (P)` };
+      if (up) return { text: e.upText || (e.home ? `E: Tag elevatoren op til ${what} (${e.floorNo}. sal)` : `E: Tag elevatoren op (${floorLabel(e, e.floorY)})`), run: () => { ride(e, true); return null; } };
+      return { text: e.downText || (e.home ? 'E: Tag elevatoren ned til lobbyen' : 'E: Tag elevatoren ned'), run: () => { ride(e, false); return null; } };
+    }
   }
   if (plot.near(P)) {
     const st = STAGES[plot.stage];
@@ -531,7 +537,8 @@ renderer.setAnimationLoop(() => {
     if (keys.right) move.add(right);
     if (keys.left) move.sub(right);
     const inWater = groundAt(player.position.x, player.position.z) < WATER_Y - 0.2;
-    const swimming = groundAt(player.position.x, player.position.z) < SWIM_Y + 0.05;
+    const inPool = pools.some((q) => player.position.x > q.rect.minX && player.position.x < q.rect.maxX && player.position.z > q.rect.minZ && player.position.z < q.rect.maxZ && player.position.y < q.y + 0.6);
+    const swimming = inPool || groundAt(player.position.x, player.position.z) < SWIM_Y + 0.05;
     const speed = (keys.run ? 16 : 9) * (swimming ? 0.45 : inWater ? 0.6 : 1);
     if (move.lengthSq() > 0) {
       move.normalize();

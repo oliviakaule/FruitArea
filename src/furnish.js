@@ -95,6 +95,7 @@ function createFurnisher(scene, flat) {
     if (r.minX < R.minX + 0.1 || r.maxX > R.maxX - 0.1 || r.minZ < R.minZ + 0.1 || r.maxZ > R.maxZ - 0.1) return false;
     if (fixed.some((c) => overlap(r, c))) return false;
     if (elev && overlap(r, { minX: elev[0] - 1.3, maxX: elev[0] + 1.3, minZ: elev[1] - 1.3, maxZ: elev[1] + 1.3 })) return false;
+    if ((flat.blocks || []).some((b) => overlap(r, b))) return false;
     if (byId[id].flat) return true;
     return !placed.some((p) => p !== skip && !byId[p.id].flat && overlap(r, rectOf(p.id, flat.cx + p.dx, flat.cz + p.dz, p.rot)));
   }
@@ -126,7 +127,8 @@ function createFurnisher(scene, flat) {
     const toBack = Math.atan2(back[0], back[1]), toFront = Math.atan2(-back[0], -back[1]);
     const sc = Math.min(-1.9, -hw * 0.45), big = hw > 6;
     return [['rug', -hd + 3.1, sc, 0], ['tv', -hd + 0.5, sc, toBack], ['sofa', -hd + 5.5, sc, toFront], ['table', -hd + 3.1, sc, 0],
-      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.3), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ...(big ? [['plant', 2, -hw + 0.8, 0]] : [])]
+      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.3), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ...(big ? [['plant', 2, -hw + 0.8, 0]] : []),
+      ...(flat.pent ? [['dining', 3, 2.8, 0], ['aquarium', -hd + 0.6, 3, toBack], ['arcade', -0.6, -hw + 0.8, Math.atan2(-side[0], -side[1])], ['chair', -hd + 3.1, -hw + 1, Math.atan2(-side[0], -side[1])], ['egg', 0.5, 2.6, toFront], ['plant', hd - 0.8, hw - 0.8, 0], ['globe', -3, 0.5, 0]] : [])]
       .map(([id, f, s2, rot]) => { const [dx, dz] = L(f, s2); return { id, dx, dz, rot }; });
   }
   return {

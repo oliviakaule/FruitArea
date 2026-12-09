@@ -124,3 +124,8 @@ canvas { display: block; touch-action: none; }
 .ph-cap { font-size: 13px; }
 .ph-like { align-self: flex-start; border: 0; background: none; cursor: pointer; font-size: 14px; color: #ff4fa3; }
 @media (max-width: 760px) { #phone { right: 50%; transform: translateX(50%); bottom: 90px; height: 460px; } }
+.ph-flat { align-items: flex-start; justify-content: flex-start; }
+.ph-flat small { font-size: 11px; opacity: 0.85; }
+.ph-fpic { font-size: 30px; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(135deg, #bfeaff, #e8fff0); }
+.ph-flat.pent { background: linear-gradient(135deg, #fffbe0, #e0f6ff); border: 1px solid #ffd86a; }
+.ph-buy { margin-top: 4px; }

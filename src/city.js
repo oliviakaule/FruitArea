@@ -536,7 +536,8 @@ function parkGarden(scene) {
 
 // ---------- Lejlighedstårn med lobby, reception og elevatorer ----------
 export const elevators = [];   // { name, lobby:[x,z], flat:[x,z], floorY } til spilleren
-function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0 }) {
+export const pools = [];   // svømmebassiner man kan bade i: { rect, y } (y = vandoverfladen)
+function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0, desc = '', penthouse = null }) {
   const LH = 6;
   const b = hollow(scene, { id, name, u, v, w, d, h: LH, door, doorW: 4 });
   const [cx, cz] = W(u, v), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[door];
@@ -578,9 +579,10 @@ function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0
   const body = new THREE.Mesh(new THREE.BoxGeometry(bw, floors * fh, bd), facadeMat(w, floors * fh));
   body.position.set(cx, Y + base + (floors * fh) / 2, cz); body.castShadow = true; scene.add(body);
   const A = batcher();
+  const skip = new Set([flat + 1, penthouse ? floors - 1 : -1]);   // lejlighederne er to etager høje (højt til loftet)
   for (let f = 1; f <= floors; f++) {
     const y = base + f * fh;
-    A.box(M.white, u, y - 0.15, v, bw + 0.8, 0.3, bd + 0.8);
+    if (!skip.has(f)) A.box(M.white, u, y - 0.15, v, bw + 0.8, 0.3, bd + 0.8);
     for (const sd of [-1, 1]) for (let k = 0; k < Math.floor(bw / 6); k++) {
       const bu = u - bw / 2 + 3 + k * 6, bv = v + sd * (bd / 2 + 0.8);
       A.box(M.white, bu, y - fh + 0.15, bv, 4.4, 0.3, 1.6); A.box(M.glass, bu, y - fh + 0.8, bv + sd * 0.78, 4.4, 1, 0.06); A.box(M.lime, bu, y - fh + 1.33, bv + sd * 0.78, 4.44, 0.08, 0.1);
@@ -588,27 +590,35 @@ function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0
     }
   }
   const top = base + floors * fh;
-  A.box(M.white, u, top + 0.3, v, w, 0.6, d); A.box(M.grass, u, top + 0.7, v, w - 2, 0.2, d - 2);
-  for (let k = 0; k < 6; k++) A.ball(M.leaf, u + rand(-bw / 2 + 1, bw / 2 - 1), top + 1.3, v + rand(-bd / 2 + 1, bd / 2 - 1), rand(0.6, 1.1));
+  A.box(M.white, u, top + 0.3, v, w, 0.6, d);
+  if (!penthouse) { A.box(M.grass, u, top + 0.7, v, w - 2, 0.2, d - 2); for (let k = 0; k < 6; k++) A.ball(M.leaf, u + rand(-bw / 2 + 1, bw / 2 - 1), top + 1.3, v + rand(-bd / 2 + 1, bd / 2 - 1), rand(0.6, 1.1)); }
   const shell = [body, ...A.flush(scene)];
-  if (flat !== undefined) flatInside(scene, { id, u, v, bw, bd, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: elevFront, floorNo: flat + 1, shell, fh, base, price });
+  const lob = (o) => W(...at(depth - 1.8, o));
+  if (flat !== undefined) flatInside(scene, { id, u, v, bw, bd, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: penthouse ? lob(-1.8) : elevFront, floorNo: flat + 1, shell, fh, base, price, desc });
+  if (penthouse) {
+    const pf = flatInside(scene, { id: `${id}-pent`, u, v, bw, bd, floorY: Y + base + (floors - 2) * fh, name, dir, back, side, depth: bd / 2, lobbyElev: lob(1.8), floorNo: floors - 1, shell, fh, base, price: penthouse.price, desc: penthouse.desc, pent: true });
+    roofTerrace(scene, { u, v, bw, bd, deckY: Y + top + 0.6, pf, name });
+  }
   return b;
 }
 // Din lejlighed oppe i tårnet: hele etagen, med glas hele vejen rundt og udsigt over byen
 export const homeFlats = [];   // lejligheder du kan eje: { id, name, floorNo, price, cx, cz, rect, floorY, back, side, hw, hd, elev }
-function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo, shell, fh, base, price }) {
+function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo, shell, fh, base, price, desc, pent = false }) {
+  const H = 2 * fh - 0.45;   // højt til loftet: lejligheden går over to etager
   const [cx, cz] = W(u, v), hw = bw / 2 - 0.3, hd = bd / 2 - 0.3;
   const rect = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
-  buildings.push({ id: `flat-${id}`, name: `Lejligheden i ${name}`, rect, ceil: floorY + fh0 - 0.3, floorY });
+  buildings.push({ id: `flat-${id}`, name: pent ? `Penthouset i ${name}` : `Lejligheden i ${name}`, rect, ceil: floorY + H, floorY });
   upperFloors.push({ rect, y: floorY });
   colY = [floorY - 1.5, floorY + 5];
-  [[cx, rect.minZ, hw, 0.1], [cx, rect.maxZ, hw, 0.1], [rect.minX, cz, 0.1, hd], [rect.maxX, cz, 0.1, hd]].forEach(([x, z, a, b2]) => colliders.push({ type: 'box', minX: x - a, maxX: x + a, minZ: z - b2, maxZ: z + b2, y0: floorY - 1.5, y1: floorY + 5 }));
+  [[cx, rect.minZ, hw, 0.1], [cx, rect.maxZ, hw, 0.1], [rect.minX, cz, 0.1, hd], [rect.maxX, cz, 0.1, hd]].forEach(([x, z, a, b2]) => colliders.push({ type: 'box', minX: x - a, maxX: x + a, minZ: z - b2, maxZ: z + b2, y0: floorY - 1.5, y1: floorY + H }));
   const B = batcher(), Yo = floorY - Y;
   const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.25, clearcoat: 0.6, ...extra });
   // indvendige glasruder og gulv
   B.add(new THREE.MeshPhysicalMaterial({ color: 0xeef6fb, roughness: 0.05, clearcoat: 1 }), new THREE.BoxGeometry(bw - 0.4, 0.06, bd - 0.4).translate(cx, floorY + 0.03, cz));
-  [[0, -hd, bw - 0.4, 0.05], [0, hd, bw - 0.4, 0.05], [-hw, 0, 0.05, bd - 0.4], [hw, 0, 0.05, bd - 0.4]].forEach(([ox, oz, a, b2]) => B.add(M.glass, new THREE.BoxGeometry(a, 3, b2).translate(cx + ox, floorY + 1.5, cz + oz)));
-  B.add(new THREE.MeshStandardMaterial({ color: 0xf4f8fb, emissive: 0xdde8f0, emissiveIntensity: 0.7 }), new THREE.BoxGeometry(bw - 0.4, 0.05, bd - 0.4).translate(cx, floorY + 3.05, cz));   // loft
+  [[0, -hd, bw - 0.4, 0.05], [0, hd, bw - 0.4, 0.05], [-hw, 0, 0.05, bd - 0.4], [hw, 0, 0.05, bd - 0.4]].forEach(([ox, oz, a, b2]) => B.add(M.glass, new THREE.BoxGeometry(a, H, b2).translate(cx + ox, floorY + H / 2, cz + oz)));
+  B.add(new THREE.MeshStandardMaterial({ color: 0xf4f8fb, emissive: 0xdde8f0, emissiveIntensity: 0.7 }), new THREE.BoxGeometry(bw - 0.4, 0.05, bd - 0.4).translate(cx, floorY + H + 0.05, cz));   // loft
+  // lysbånd oppe under loftet
+  B.add(M.lime, new THREE.BoxGeometry(bw - 0.5, 0.08, 0.12).translate(cx, floorY + H - 0.1, cz - bd / 2 + 0.45)); B.add(M.lime, new THREE.BoxGeometry(bw - 0.5, 0.08, 0.12).translate(cx, floorY + H - 0.1, cz + bd / 2 - 0.45));
   // elevator ved bagvæggen (samme side som i lobbyen)
   const L = (f, s2) => [u + back[0] * f + side[0] * s2, v + back[1] * f + side[1] * s2];
   const steel = C(0xd0e0ee, { metalness: 0.85, roughness: 0.12 });
@@ -616,7 +626,7 @@ function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyEl
   B.box(M.lime, eu, Yo + 2.95, ev, Math.abs(back[0]) ? 0.25 : 2, 0.15, Math.abs(back[0]) ? 2 : 0.25);
   const flatElev = W(...L(hd - 1.6, 0));
   elevators.push({ name, lobby: lobbyElev, flat: flatElev, floorY, floorNo, shell, fh, base: Y + base, y0: Y, home: true, flatId: id });
-  const hf = { id, name, floorNo, price, cx, cz, rect, floorY, back, side, hw, hd, elev: flatElev };
+  const hf = { id, name, floorNo, price, desc, pent, cx, cz, rect, floorY, back, side, hw, hd, elev: flatElev, blocks: [] };
   homeFlats.push(hf); if (!playerHome.flat) playerHome.flat = hf;
   // møblerne stiller du selv (se furnish.js)
   // køkken med køleskab og spisebord
@@ -625,6 +635,58 @@ function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyEl
   boxCol(...W(...kAt), ks / 2, ks / 2);
   const fAt = L(-hd + 1, hw - 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), fAt[0], Yo + 1.1, fAt[1], 1.2, 2.2, 1.2); boxCol(...W(...fAt), 0.6, 0.6);
   playerHome.fridges.push([...W(...L(-hd + 2.3, hw - 0.9)), floorY]);
+  colY = null;
+  B.flush(scene);
+  return hf;
+}
+
+// Penthousets tagterrasse: pool, boblebad, liggestole, planter og glasrækværk hele vejen rundt
+function roofTerrace(scene, { u, v, bw, bd, deckY, pf, name }) {
+  const [cx, cz] = W(u, v), hw = bw / 2 + 0.4, hd = bd / 2 + 0.4, B = batcher(), Yd = deckY - Y;
+  const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.2, clearcoat: 1, ...extra });
+  // poolen langs den ene side
+  const P = { minX: cx - hw + 1.2, maxX: cx + hw - 1.2, minZ: cz - hd + 1.2, maxZ: cz - hd + 5.2 }, depth = 1.2;
+  const deck = [[cx - hw, cx + hw, cz - hd, P.minZ], [cx - hw, cx + hw, P.maxZ, cz + hd], [cx - hw, P.minX, P.minZ, P.maxZ], [P.maxX, cx + hw, P.minZ, P.maxZ]];
+  deck.forEach(([x0, x1, z0, z1]) => { upperFloors.push({ rect: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }, y: deckY }); B.add(C(0xd9b07a, { roughness: 0.5, clearcoat: 0.3 }), new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0).translate((x0 + x1) / 2, deckY - 0.05, (z0 + z1) / 2)); });
+  upperFloors.push({ rect: P, y: deckY - depth });
+  pools.push({ rect: P, y: deckY - 0.15 });
+  B.add(C(0x5fd3ff), new THREE.BoxGeometry(P.maxX - P.minX, 0.05, P.maxZ - P.minZ).translate((P.minX + P.maxX) / 2, deckY - depth, (P.minZ + P.maxZ) / 2));
+  B.add(new THREE.MeshPhysicalMaterial({ color: 0x38c8ff, emissive: 0x0a7ad0, emissiveIntensity: 0.35, roughness: 0, transparent: true, opacity: 0.6, depthWrite: false }),
+    new THREE.BoxGeometry(P.maxX - P.minX, depth - 0.15, P.maxZ - P.minZ).translate((P.minX + P.maxX) / 2, deckY - depth / 2 - 0.08, (P.minZ + P.maxZ) / 2));
+  [[P.minX, P.maxX, P.minZ - 0.15, P.minZ], [P.minX, P.maxX, P.maxZ, P.maxZ + 0.15], [P.minX - 0.15, P.minX, P.minZ, P.maxZ], [P.maxX, P.maxX + 0.15, P.minZ, P.maxZ]]
+    .forEach(([x0, x1, z0, z1]) => B.add(M.white, new THREE.BoxGeometry(x1 - x0 + 0.01, 0.12, z1 - z0 + 0.01).translate((x0 + x1) / 2, deckY + 0.02, (z0 + z1) / 2)));
+  // boblebad
+  const [tx, tz] = [cx + hw - 2.2, cz + hd - 2.2];
+  B.add(M.white, new THREE.CylinderGeometry(1.6, 1.7, 0.7, 32).translate(tx, deckY + 0.35, tz));
+  B.add(new THREE.MeshPhysicalMaterial({ color: 0x9fefff, emissive: 0x2ab0e0, emissiveIntensity: 0.6, roughness: 0, transparent: true, opacity: 0.8 }), new THREE.CylinderGeometry(1.4, 1.4, 0.05, 32).translate(tx, deckY + 0.66, tz));
+  for (let k = 0; k < 12; k++) { const a = k * 0.52; B.ball(new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }), tx - CITY.x + Math.cos(a) * 0.9, Yd + 0.72, tz - CITY.z + Math.sin(a) * 0.9, 0.08); }
+  colY = [deckY - 2, deckY + 4]; circCol(tx, tz, 1.75);
+  [0.8, 2.4, 4.0].forEach((a) => upperSeats.push({ x: tx + Math.cos(a) * 0.9, z: tz + Math.sin(a) * 0.9, y: deckY, face: a + Math.PI / 2 + Math.PI, seat: true, sh: 0.45, place: 'boblebadet' }));
+  // liggestole
+  [-3, -1, 1].forEach((o) => {
+    const lx = cx + o * 1.6, lz = P.maxZ + 1.6;
+    B.add(M.white, new THREE.BoxGeometry(0.8, 0.3, 2).translate(lx, deckY + 0.15, lz)); B.add(C(0xff8ac8), new THREE.BoxGeometry(0.75, 0.1, 1.9).translate(lx, deckY + 0.35, lz));
+    upperSeats.push({ x: lx, z: lz, y: deckY, face: Math.PI, seat: true, lie: true, lieH: 0.45, place: 'liggestolen' });
+  });
+  // parasol og planter
+  { const [px, pz] = [cx - hw + 2, cz + hd - 2]; B.add(M.white, new THREE.CylinderGeometry(0.05, 0.05, 2.4, 8).translate(px, deckY + 1.2, pz));
+    const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.6, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x9be83a, side: THREE.DoubleSide })); um.position.set(px, deckY + 2.5, pz); scene.add(um); }
+  for (let k = 0; k < 4; k++) { const [px, pz] = [cx - hw + 0.7 + k * (bw / 3), cz + hd - 0.6]; B.add(M.white, new THREE.CylinderGeometry(0.4, 0.3, 0.7, 16).translate(px, deckY + 0.35, pz)); B.ball(M.leaf, px - CITY.x, Yd + 1.1, pz - CITY.z, 0.6); }
+  // glasrækværk
+  [[cx, cz - hd, hw, 0.05], [cx, cz + hd, hw, 0.05], [cx - hw, cz, 0.05, hd], [cx + hw, cz, 0.05, hd]].forEach(([x, z, a, b2]) => {
+    B.add(M.glass, new THREE.BoxGeometry(a * 2 + 0.1, 1.2, b2 * 2 + 0.1).translate(x, deckY + 0.6, z)); B.add(M.lime, new THREE.BoxGeometry(a * 2 + 0.2, 0.1, b2 * 2 + 0.2).translate(x, deckY + 1.22, z));
+    colliders.push({ type: 'box', minX: x - a - 0.1, maxX: x + a + 0.1, minZ: z - b2 - 0.1, maxZ: z + b2 + 0.1, y0: deckY - 2, y1: deckY + 4 });
+  });
+  // glaselevator mellem penthouset og terrassen
+  const L = (f, s2) => [u + pf.back[0] * f + pf.side[0] * s2, v + pf.back[1] * f + pf.side[1] * s2];
+  const [ex, ez] = W(...L(2.5, pf.hw - 1.5));
+  B.add(M.glass, new THREE.CylinderGeometry(1.1, 1.1, deckY - pf.floorY + 2.6, 24, 1, true).translate(ex, (deckY + pf.floorY + 2.6) / 2, ez));
+  B.add(M.white, new THREE.CylinderGeometry(1.25, 1.25, 0.2, 24).translate(ex, deckY + 2.7, ez));
+  const sg = signMesh('Til penthouset'); sg.scale.setScalar(0.35); sg.position.set(ex, deckY + 3.1, ez); scene.add(sg);
+  pf.blocks.push({ minX: ex - 1.4, maxX: ex + 1.4, minZ: ez - 1.4, maxZ: ez + 1.4 });
+  const front = [ex - pf.side[0] * 1.6, ez - pf.side[1] * 1.6];
+  elevators.push({ name: 'Tagterrassen', lobby: front, flat: front, shaft: [ex, ez], floorY: deckY, y0: pf.floorY, base: deckY, fh: 10, home: false, roof: pf.id,
+    label: (y) => (y > deckY - 1 ? 'Tagterrassen' : 'Penthouset'), upText: 'E: Tag elevatoren op på tagterrassen 🏊', downText: 'E: Tag elevatoren ned i penthouset' });
   colY = null;
   B.flush(scene);
 }
@@ -738,10 +800,11 @@ function buildBlocks(scene) {
   entrance(scene, -31.4, -40, Math.PI / 2, 'Biblioteket', 'visit', 'Jeg skal låne en bog.');
   entrance(scene, 50, -51, 0, 'Skolen', 'visit', 'Jeg skal i skole.');
   entrance(scene, 58, -30.4, 0, 'Biografen', 'visit', 'Jeg skal i biografen!');
-  lobbyTower(scene, { id: 'himmel', name: 'Himmelhuset', u: 43, v: 43, w: 18, d: 16, door: 'n', floors: 26, flat: 20 });
-  lobbyTower(scene, { id: 'have', name: 'Havehuset', u: 60, v: 60, w: 12, d: 12, door: 'e', floors: 19, flat: 17, price: 600 });
-  lobbyTower(scene, { id: 'sol', name: 'Solhuset', u: 87, v: 50, w: 11, d: 11, door: 'w', floors: 36, flat: 31, price: 1000 });
-  lobbyTower(scene, { id: 'sky', name: 'Skyhuset', u: 87, v: -87, w: 11, d: 11, door: 'w', floors: 42, flat: 40, price: 1800 });
+  lobbyTower(scene, { id: 'himmel', name: 'Himmelhuset', u: 43, v: 43, w: 18, d: 16, door: 'n', floors: 28, flat: 20, desc: 'Familielejlighed med stor stue og udsigt over parken',
+    penthouse: { price: 3500, desc: 'Penthouse på de øverste etager med pool, boblebad, liggestole og tagterrasse' } });
+  lobbyTower(scene, { id: 'have', name: 'Havehuset', u: 60, v: 60, w: 12, d: 12, door: 'e', floors: 19, flat: 16, price: 600, desc: 'Lille hyggelig lejlighed med altaner og grønne planter' });
+  lobbyTower(scene, { id: 'sol', name: 'Solhuset', u: 87, v: 50, w: 11, d: 11, door: 'w', floors: 36, flat: 31, price: 1000, desc: 'Lys lejlighed tæt på togbanen og stranden' });
+  lobbyTower(scene, { id: 'sky', name: 'Skyhuset', u: 87, v: -87, w: 11, d: 11, door: 'w', floors: 44, flat: 41, price: 1800, desc: 'Byens højeste lejlighed med udsigt helt ud over havet' });
   // flere høje tårne i bæltet mellem ringvejen og togbanen
   [[-50, -87, 0, 'Hospitalet', 'visit', 'Jeg skal til lægen.', 118], [50, -87, 0, 'Rådhuset', 'visit', 'Jeg har et møde på rådhuset.', 96],
     [87, -50, -Math.PI / 2, 'Fitnesscentret', 'visit', 'Jeg skal træne!', 88],

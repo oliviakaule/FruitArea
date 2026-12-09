@@ -35,7 +35,7 @@ export function createPhone(ctx) {
       html = screen('Boliger', ctx.flats().map((f) => {
         const mine = ctx.owns(f.id), home = ctx.homeId() === f.id;
         const btn = mine ? (home ? '<em>Dit hjem</em>' : `<button data-home="${f.id}">Gør til hjem</button>`) : `<button data-buy="${f.id}" ${ctx.money() < f.price ? 'disabled' : ''}>Køb ${f.price} kr</button>`;
-        return `<div class="ph-card"><div><b>${esc(f.name)}</b><br><small>${f.floorNo}. sal · ${Math.round((f.rect.maxX - f.rect.minX) * (f.rect.maxZ - f.rect.minZ))} m²${mine ? ' · din' : ''}</small></div>${btn}</div>`;
+        return `<div class="ph-card ph-flat ${f.pent ? 'pent' : ''}"><div class="ph-fpic">${f.pent ? '🏊' : f.price > 1500 ? '🌇' : f.price > 800 ? '🌤' : '🪴'}</div><div><b>${f.pent ? 'Penthouse i ' : ''}${esc(f.name)}</b><br><small>${f.floorNo}. sal · ${Math.round((f.rect.maxX - f.rect.minX) * (f.rect.maxZ - f.rect.minZ))} m² · højt til loftet</small><br><small>${esc(f.desc || '')}</small><div class="ph-buy">${btn}</div></div></div>`;
       }).join('') + '<p class="ph-note">Tag elevatoren i tårnets lobby for at komme op til din lejlighed.</p>');
     } else if (view === 'chat' && !chatWith) {
       html = screen('Beskeder', CONTACTS.map(([n, c]) => { const last = (chats[n] || []).slice(-1)[0]; return `<button class="ph-contact" data-chat="${n}"><i style="background:${c}">${n[0]}</i><span><b>${n}</b><br><small>${last ? esc(last[1]) : 'Skriv en besked'}</small></span></button>`; }).join(''));
@@ -61,7 +61,7 @@ export function createPhone(ctx) {
     const b = e.target.closest('[data-go],[data-buy],[data-home],[data-chat],[data-say],[data-party],[data-like],[data-post]'); if (!b) return;
     const d = b.dataset;
     if (d.go) { view = d.go; chatWith = null; }
-    if (d.buy) { const f = ctx.flats().find((q) => q.id === d.buy); if (ctx.buy(f.id)) ctx.toast(`Du har købt lejligheden på ${f.floorNo}. sal i ${f.name}! Tag elevatoren op i lobbyen.`); }
+    if (d.buy) { const f = ctx.flats().find((q) => q.id === d.buy); if (ctx.buy(f.id)) ctx.toast(f.pent ? `Du har købt penthouset i ${f.name}! Tag den højre elevator i lobbyen. 🏊` : `Du har købt lejligheden på ${f.floorNo}. sal i ${f.name}! Tag elevatoren op i lobbyen.`); }
     if (d.home) { ctx.setHome(d.home); ctx.toast('Det er nu dit hjem. Du vågner her, næste gang du starter spillet.'); }
     if (d.chat !== undefined) { chatWith = d.chat || null; view = 'chat'; }
     if (d.say !== undefined) {

@@ -22,7 +22,7 @@ Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kom
 
 **På arbejde:** når du har startet vagten bag disken, stiller kunderne sig i kø. Tag imod ordren, lav den og giv kunden den. På caféen, i Madgaden og i food courten sætter nogle kunder sig ved et bord, så du skal gå hen og tage imod bestillingen og komme med maden. Hurtig betjening giver drikkepenge, men venter kunderne for længe, går de.
 
-**Din Boblefon (P):** køb flere lejligheder (Havehuset, Solhuset og Skyhuset på 41. sal) og vælg, hvor du vil bo, skriv til dine venner, hold fest i din lejlighed med diskokugle og dansende gæster, og del opslag og giv likes på BobleGram.
+**Din Boblefon (P):** køb flere lejligheder og vælg, hvor du vil bo. Alle lejligheder har dobbelt højt til loftet, og der er forskellige muligheder: Havehuset (600 kr.), Solhuset (1000 kr.), Skyhuset på 41. sal (1800 kr.) og **Penthouset i Himmelhuset** på 27. sal (3500 kr.) med sin egen elevator op til en tagterrasse med pool, du kan svømme i, spabad, liggestole og parasol. Du kan også skrive til dine venner, holde fest i din lejlighed med diskokugle og dansende gæster, og dele opslag og give likes på BobleGram.
 
 **Hjemme:** sæt dig i sofaen foran fladskærmen for at se tv (R skifter kanal). Når du sover, bliver det morgen igen. Om natten går de fleste hjem, skyggerne er bløde, og det regner ikke indenfor.
 
