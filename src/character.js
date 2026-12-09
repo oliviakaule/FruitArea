@@ -78,7 +78,7 @@ export function makeFigure(color) {
   const canopy = new THREE.Mesh(umbGeo, umbMats[Math.floor(Math.random() * umbMats.length)]); canopy.position.y = 2.35;
   const stick = new THREE.Mesh(stickGeo, stickMat); stick.position.y = 1.6;
   umbrella.add(canopy, stick); umbrella.position.set(0.55, 0, 0.15); umbrella.visible = false; fig.add(umbrella);
-  fig.userData = { head, arms, items, umbrella };
+  fig.userData = { head, arms, items, umbrella, mat };
   return fig;
 }
 

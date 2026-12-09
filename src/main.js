@@ -12,7 +12,9 @@ import { buildTransit } from './transit.js';
 import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, jobSpots, flowerBeds, places } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats } from './city.js';
+import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
+import { createFurnisher, CATALOG, byId } from './furnish.js';
 import { buildPlot, STAGES } from './build.js';
 import { WATER_Y, CITY, PIER, buildTerrain, groundAt, randomLandSpot, clampWorld } from './terrain.js';
 
@@ -121,7 +123,7 @@ function freeSpot(x, z) { probe.set(x, 0, z); pushOut(probe, 1.2); return Math.h
 function spawnFruit(kind) {
   let x, y, z;
   if (kind === 'inside') {
-    const b = buildings[Math.floor(Math.random() * buildings.length)];
+    const list = buildings.filter((q) => !q.hidden && q.floorY === undefined), b = list[Math.floor(Math.random() * list.length)];
     do { x = b.rect.minX + 2 + Math.random() * (b.rect.maxX - b.rect.minX - 4); z = b.rect.minZ + 2 + Math.random() * (b.rect.maxZ - b.rect.minZ - 4); } while (!freeSpot(x, z));
     y = groundAt(x, z);
   } else if (kind === 'city') {
@@ -148,10 +150,20 @@ function spawnFruit(kind) {
 // Input
 const keys = {};
 const keyMap = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
-addEventListener('keydown', (e) => { if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyE' && !e.repeat) interact(); });
+addEventListener('keydown', (e) => {
+  if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
+  if (e.repeat) return;
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyF') jobInteract();
+  if (e.code === 'KeyB') toggleCatalog();
+  if (e.code === 'KeyR') furnKey('r');
+  if (e.code === 'KeyQ') furnKey('q');
+  if (e.code === 'Escape') { toggleCatalog(false); furnKey('q'); }
+});
 addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
 document.querySelectorAll('#touch button').forEach((b) => {
-  if (b.dataset.k === 'use') { b.addEventListener('pointerdown', (e) => { e.preventDefault(); interact(); }); return; }
+  const tap = { use: interact, job: jobInteract, build: () => toggleCatalog(), turn: () => furnKey('r') }[b.dataset.k];
+  if (tap) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); }); return; }
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[b.dataset.k] = true; });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => { keys[b.dataset.k] = false; }));
 });
@@ -169,18 +181,20 @@ renderer.domElement.addEventListener('wheel', (e) => { camDist = Math.min(30, Ma
 // Spiltilstand
 const $ = (id) => document.getElementById(id);
 const vel = new THREE.Vector3();
-const START = new THREE.Vector3(CITY.x, 0, CITY.z + 10);
-{ // #mall, #cafe, #kontor eller #lejlighed i adressen starter dig inde i bygningen, #strand på stranden
-  const id = { '#mall': 'mall', '#cafe': 'cafe', '#kontor': 'office', '#lejlighed': 'apt' }[location.hash];
+// Du starter hjemme i din lejlighed oppe i Himmelhuset
+const homeFlat = playerHome.flat, START = new THREE.Vector3(homeFlat.cx, homeFlat.floorY, homeFlat.cz);
+{ // #pladsen, #mall, #cafe, #kontor eller #boblehusene i adressen starter dig der, #strand på stranden
+  const id = { '#mall': 'mall', '#cafe': 'cafe', '#kontor': 'office', '#boblehusene': 'apt' }[location.hash];
   const b = id && buildings.find((x) => x.id === id);
-  if (b) START.set(b.doorIn[0], 0, b.doorIn[1]);
-  if (location.hash === '#strand') START.set(160, 0, -118);
+  if (b) START.set(b.doorIn[0], groundAt(...b.doorIn), b.doorIn[1]);
+  if (location.hash === '#pladsen') START.set(CITY.x, groundAt(CITY.x, CITY.z + 10), CITY.z + 10);
+  if (location.hash === '#strand') START.set(160, groundAt(160, -118), -118);
 }
 let score = 0, playing = false, onGround = false;
 function reset() {
   fruits.forEach((f) => scene.remove(f)); fruits.length = 0;
   for (let i = 0; i < FRUIT_COUNT; i++) spawnFruit(i < 7 ? 'inside' : i < 24 ? 'city' : i < 30 ? 'beach' : 'meadow');
-  player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z); vel.set(0, 0, 0);
+  player.position.set(START.x, START.y + 0.8, START.z); vel.set(0, 0, 0);
   score = 0; $('score').textContent = `0/${FRUIT_COUNT}`;
 }
 $('start').addEventListener('click', () => { reset(); playing = true; $('overlay').classList.add('hidden'); });
@@ -197,28 +211,127 @@ const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, beachCount: 
 // Ting man kan gøre: sætte sig, købe og spise, hoppe på bus og tog, køre bil, låse sit hus op og sove
 let seat = null, carry = null, carryName = '', eatT = 0, toastT = 0, driving = null, sleepT = 0;
 const ITEM_NAMES = { cup: 'kakaoen', food: 'maden', ice: 'isen' };
-// Penge, job og gemt fremskridt
+// Penge, job, møbler og gemt fremskridt
 const SAVE = 'fruitarea-save';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })();
-let money = saved.money ?? 40, job = null, workT = 0;
+let money = saved.money ?? 40, task = null, working = null, shift = null;
+const workplaces = buildWorkplaces(), wpById = (id) => workplaces.find((w) => w.id === id);
+const jobLv = saved.jobs || {};             // { [arbejdsplads]: { lvl, xp } }
+let employer = wpById(saved.employer) ? saved.employer : null;
+const stock = saved.stock || {};            // møbler på lager
+const furn = createFurnisher(scene);
+furn.load(saved.furn);
+if (saved.color) setColor(saved.color);
 plot.set(saved.build || 0);
-function save() { try { localStorage.setItem(SAVE, JSON.stringify({ money, build: plot.stage })); } catch { /* ingen lagring */ } }
+function save() { try { localStorage.setItem(SAVE, JSON.stringify({ money, build: plot.stage, jobs: jobLv, employer, stock, furn: furn.serialize(), color: saved.color })); } catch { /* ingen lagring */ } }
 function setMoney(m) { money = Math.max(0, Math.round(m)); $('money').textContent = `🔑 ${money} kr`; save(); }
+function setColor(hex) { const m = playerFig.userData.mat; m.color.set(hex); m.emissive.set(hex).multiplyScalar(0.18); m.sheenColor.set(hex).lerp(new THREE.Color(0xffffff), 0.3); saved.color = hex; }
 setMoney(money);
 const PRICES = { cup: 15, food: 20, ice: 12 };
 const priceOf = (p) => (p.place.startsWith('frugtboden') ? 5 : PRICES[p.counter.item] || 15);
-function startJob(kind) {
-  if (kind === 'garden') {
-    const beds = [...flowerBeds].sort(() => Math.random() - 0.5).slice(0, 4);
-    job = { kind, title: 'Gartner', targets: beds, pay: 12, verb: 'Vand blomsterbedet', done: 'Blomsterne fik vand' };
-    holdItem(playerFig, 'can'); carry = null;
-    return 'Du er gartner! Vand de 4 blomsterbede, som den grønne pil viser. 12 kr pr. bed.';
+const lv = (id) => (jobLv[id] ||= { lvl: 1, xp: 0 });
+const NO = ['Nej, desværre. Vi har folk nok i dag. Prøv et andet sted, eller kom igen i morgen!', 'Hmm, ikke lige nu. Spørg igen i morgen!', 'Vi mangler ikke nogen i dag, men tak fordi du spurgte!'];
+function ask(wp) {
+  const best = Math.max(0, ...Object.values(jobLv).map((j) => j.lvl));
+  if (wp.need && best < wp.need) return `"Du skal have niveau ${wp.need} i et andet job først." Arbejd lidt andre steder og kom igen.`;
+  if (!hires(wp, weather.dayCount)) return `"${NO[weather.dayCount % NO.length]}"`;
+  const quit = employer && employer !== wp.id ? ` Du sagde op som ${wpById(employer).title.toLowerCase()}.` : '';
+  stopWork(); employer = wp.id; lv(wp.id); save();
+  const L = lv(wp.id), how = { serve: 'Gå om bag disken og tryk E for at starte vagten.', desk: 'Sæt dig ved en computer på kontoret og tryk E.', garden: '', pizza: '' }[wp.kind];
+  if (wp.kind === 'garden' || wp.kind === 'pizza') startTask(wp);
+  return `"Ja, du er ansat!" Du er ${wp.title.toLowerCase()} hos ${wp.place} (niveau ${L.lvl}, ${fmtKr(wageAt(wp, L.lvl))}).${quit} ${how}`;
+}
+function startTask(wp) {
+  if (wp.kind === 'garden') {
+    task = { kind: 'garden', targets: [...flowerBeds].sort(() => Math.random() - 0.5).slice(0, 4), verb: 'Vand blomsterbedet', done: 'Blomsterne fik vand' };
+    holdItem(playerFig, 'can');
+  } else {
+    const doors = [...places.map((pl) => pl.door), ...buildings.filter((b) => b.doorOut && !b.hidden && b.id !== 'home').map((b) => b.doorOut)];
+    task = { kind: 'pizza', targets: [doors[Math.floor(Math.random() * doors.length)]], verb: 'Aflevér pizzaen', done: 'Pizzaen blev leveret' };
+    holdItem(playerFig, 'box');
   }
-  const doors = [...places.map((pl) => pl.door), ...buildings.filter((b) => b.doorOut && !b.hidden && b.id !== 'home').map((b) => b.doorOut)];
-  const to = doors[Math.floor(Math.random() * doors.length)];
-  job = { kind, title: 'Pizzabud', targets: [to], pay: 30, verb: 'Aflevér pizzaen', done: 'Pizzaen blev leveret' };
-  holdItem(playerFig, 'box'); carry = null;
-  return 'Du er pizzabud! Kør eller gå med pizzaen derhen, hvor den grønne pil er. 30 kr.';
+  carry = null;
+  return wp.kind === 'garden' ? 'Vagten er startet: vand blomsterbedene, som den grønne pil viser.' : 'Vagten er startet: kør eller gå med pizzaen derhen, hvor den grønne pil er.';
+}
+function stopWork() { if (task) { task = null; holdItem(playerFig, null); } working = null; if (seat?.type === 'work') standUp(); }
+function jobAction() {
+  if (lift || driving || furn.placing()) return null;
+  const P = player.position;
+  if (task || working) return { text: 'F: Stop vagten', run: () => { stopWork(); return null; } };
+  const wp = workplaces.find((w) => near2(...w.ask, 2.2) && Math.abs(P.y - 0.7 - w.y) < 1.5);
+  if (!wp) return null;
+  if (employer === wp.id) {
+    if (wp.kind === 'garden' || wp.kind === 'pizza') return { text: 'F: Start en ny vagt', run: () => startTask(wp) };
+    return { text: 'F: Sig op', run: () => { employer = null; save(); return `Du sagde op hos ${wp.place}. Dit niveau bliver gemt, hvis du kommer tilbage.`; } };
+  }
+  return { text: `F: Spørg om job som ${wp.title.toLowerCase()}`, run: () => ask(wp) };
+}
+function jobInteract() { if (!playing) return; const a = jobAction(); if (a && a.run) toast(a.run()); }
+const onShift = () => !!(task || working || (seat?.type === 'work' && employer === 'office'));
+// panelet i siden: løn pr. sekund, arbejdstid, tjente penge og niveau
+let panelT = 0;
+function workTick(dt) {
+  const on = onShift(), wp = employer && wpById(employer);
+  if (on && !shift) shift = { t: 0, earned: 0, acc: 0 };
+  if (!on && shift) { if (shift.t > 3) toast(`Vagten er slut: ${fmtTime(shift.t)} og ${shift.earned} kr tjent.`); shift = null; }
+  if (on && wp) {
+    const L = lv(wp.id); shift.t += dt; shift.acc += wageAt(wp, L.lvl) * dt;
+    if (shift.acc >= 1) { const k = Math.floor(shift.acc); shift.acc -= k; shift.earned += k; setMoney(money + k); }
+    if (L.lvl < MAX_LEVEL && (L.xp += dt) >= xpNeed(L.lvl)) { L.lvl++; L.xp = 0; save(); toast(`⭐ Niveau ${L.lvl}! Du er nu ${LEVEL_NAMES[L.lvl - 1].toLowerCase()} ${wp.title.toLowerCase()} og tjener ${fmtKr(wageAt(wp, L.lvl))}.`); }
+  }
+  if ((panelT -= dt) > 0) return; panelT = 0.25;
+  $('jobpanel').classList.toggle('show', !!wp);
+  if (!wp) return;
+  const L = lv(wp.id);
+  $('jp-title').textContent = wp.title; $('jp-place').textContent = wp.place;
+  $('jp-lvl').textContent = `${L.lvl} · ${LEVEL_NAMES[L.lvl - 1]}`; $('jp-wage').textContent = fmtKr(wageAt(wp, L.lvl));
+  $('jp-time').textContent = fmtTime(shift ? shift.t : 0); $('jp-earned').textContent = `${shift ? shift.earned : 0} kr`;
+  $('jp-xp').style.width = `${L.lvl >= MAX_LEVEL ? 100 : Math.min(100, (L.xp / xpNeed(L.lvl)) * 100)}%`;
+  $('jp-next').textContent = L.lvl >= MAX_LEVEL ? 'Højeste niveau!' : `Niveau ${L.lvl + 1} om ${fmtTime(xpNeed(L.lvl) - L.xp)} (${fmtKr(wageAt(wp, L.lvl + 1))})`;
+  $('jp-state').textContent = shift ? '● På arbejde' : wp.kind === 'serve' ? 'Fri: gå om bag disken og tryk E' : wp.kind === 'desk' ? 'Fri: sæt dig ved en computer' : 'Fri: tryk F ved arbejdspladsen';
+  $('jobpanel').classList.toggle('on', !!shift);
+}
+// Møbelkataloget
+function toggleCatalog(force) {
+  if (!playing) return;
+  const el = $('catalog'), show = force ?? !el.classList.contains('show');
+  el.classList.toggle('show', show);
+  if (show) renderCatalog();
+}
+function renderCatalog() {
+  const home = furn.inFlat(player.position);
+  $('cat-note').textContent = home ? 'Køb et møbel og stil det, hvor du vil. E: stil · R: drej · Q: læg på lager' : 'Det du køber her, bliver bragt hjem til din lejlighed i Himmelhuset.';
+  $('cat-money').textContent = `${money} kr`;
+  const list = $('cat-list'); list.textContent = '';
+  for (const it of CATALOG) {
+    const row = document.createElement('div'); row.className = 'cat-row';
+    const name = document.createElement('span'); name.textContent = it.name + (stock[it.id] ? ` (${stock[it.id]} på lager)` : '');
+    const buy = document.createElement('button'); buy.type = 'button'; buy.textContent = `Køb ${it.price} kr`; buy.disabled = money < it.price;
+    buy.addEventListener('click', () => {
+      if (money < it.price) return;
+      setMoney(money - it.price);
+      if (furn.inFlat(player.position)) { toggleCatalog(false); furn.start(it.id); toast(`Du købte ${it.name.toLowerCase()}. Gå hen hvor den skal stå og tryk E.`); }
+      else { stock[it.id] = (stock[it.id] || 0) + 1; save(); renderCatalog(); toast(`${it.name} bliver bragt hjem til din lejlighed.`); }
+    });
+    row.append(name, buy);
+    if (stock[it.id] && home) {
+      const put = document.createElement('button'); put.type = 'button'; put.textContent = 'Stil'; put.className = 'put';
+      put.addEventListener('click', () => { stock[it.id]--; save(); toggleCatalog(false); furn.start(it.id); toast(`Gå hen hvor ${it.name.toLowerCase()} skal stå og tryk E.`); });
+      row.append(put);
+    }
+    list.append(row);
+  }
+}
+$('cat-close').addEventListener('click', () => toggleCatalog(false));
+function furnKey(k) {
+  if (!playing) return;
+  if (furn.placing()) {
+    if (k === 'r') furn.rotate();
+    if (k === 'q') { const id = furn.cancel(); stock[id] = (stock[id] || 0) + 1; save(); toast(`${byId[id].name} blev lagt på lager. Tryk B for at stille den igen.`); }
+    return;
+  }
+  if (k === 'r' && action?.more) { action.more(); return; }
+  if (k === 'r' && furn.inFlat(player.position)) { const n = furn.nearest(player.position); if (n) { standUp(); furn.pickUp(n.e); save(); toast(`Du løftede ${n.name.toLowerCase()}. E: stil · R: drej · Q: læg på lager`); } }
 }
 function toast(text) { if (!text) return; $('toast').textContent = text; $('toast').classList.add('show'); toastT = 2.8; }
 function standUp() { if (seat && seat.occupied === 'player') seat.occupied = null; seat = null; }
@@ -231,24 +344,59 @@ function getOut() {
   driving = null; playerFig.visible = true;
   return `Du parkerede ${c.name === 'Din bil' ? 'din bil' : 'bilen'}.`;
 }
-function ride(to, y) { $('fade').classList.add('show'); setTimeout(() => { player.position.set(to[0], y + 0.8, to[1]); vel.set(0, 0, 0); camera.position.set(to[0], y + 4, to[1] + 4); $('fade').classList.remove('show'); }, 700); }
+// Elevatoren: en glaskabine kører dig op eller ned, og tårnet bliver gennemsigtigt, så du kan se etagerne fare forbi
+const cab = (() => {
+  const g = new THREE.Group();
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xf7fbff, roughness: 0.15, clearcoat: 1 });
+  const lime = new THREE.MeshPhysicalMaterial({ color: 0x9be83a, emissive: 0x3a7a10, emissiveIntensity: 0.6, roughness: 0.15, clearcoat: 1 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, roughness: 0, metalness: 0.3, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
+  const fl = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.18, 32), white); fl.position.y = -0.09;
+  const roof = fl.clone(); roof.position.y = 3.05;
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 3, 32, 1, true), glass); tube.position.y = 1.5;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.07, 8, 40), lime); ring.rotation.x = Math.PI / 2; ring.position.y = 1.0;
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6d0, emissiveIntensity: 2 })); lamp.position.y = 2.85;
+  g.add(fl, roof, tube, ring, lamp);
+  for (let k = 0; k < 4; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 8), white); p.position.set(Math.cos(k * 1.57 + 0.78) * 1.2, 1.5, Math.sin(k * 1.57 + 0.78) * 1.2); g.add(p); }
+  g.visible = false; g.userData.dyn = true; scene.add(g); return g;
+})();
+let lift = null;
+const floorLabel = (e, y) => { const n = Math.round((y - e.base) / e.fh) + 1; return n < 1 ? (e.home ? 'Lobbyen' : 'Stueetagen') : `${n}. sal`; };
+function ride(e, up) {
+  standUp();
+  const [from, to] = up ? [e.lobby, e.flat] : [e.flat, e.lobby], [y0, y1] = up ? [e.y0, e.floorY] : [e.floorY, e.y0];
+  lift = { e, from, to, y0, y1, t: 0, dur: Math.max(3.5, 1.5 + Math.abs(y1 - y0) / 9), up };
+  for (const m of e.shell || []) {
+    if (m.material.map) { m.material.transparent = true; m.material.opacity = 0.12; m.material.depthWrite = false; m.material.needsUpdate = true; } else m.visible = false;
+  }
+  cab.visible = true; vel.set(0, 0, 0);
+}
+function endRide() {
+  const { e, up } = lift; lift = null; cab.visible = false;
+  for (const m of e.shell || []) { if (m.material.map) { m.material.transparent = false; m.material.opacity = 1; m.material.depthWrite = true; m.material.needsUpdate = true; } else m.visible = true; }
+  if (e.home) toast(up ? `Velkommen hjem! Du bor på ${e.floorNo}. sal i ${e.name}. Tryk B for at indrette.` : `Du er nede i lobbyen i ${e.name}.`);
+  else toast(up ? `Velkommen på ${floorLabel(e, e.floorY)} i ${e.name}.` : `Du er i stueetagen i ${e.name}.`);
+}
 function currentAction() {
+  if (lift) return { text: `🛗 ${lift.e.name} · ${floorLabel(lift.e, cab.position.y)} ${lift.up ? '▲' : '▼'}` };
   if (driving) return Math.abs(driving.speed) < 1 ? { text: 'E: Stig ud af bilen', run: getOut } : { text: 'Bremse: S · Stig ud: stop først' };
   const t = transit.prompt(player);
   if (t || transit.riding()) return t;
+  const P = player.position, D = playerHome.door, fy = P.y - 0.7;
+  const here = (p) => (p[2] !== undefined ? Math.abs(fy - p[2]) < 1.5 : fy < CITY.y + 3);
+  if (furn.placing()) { const it = furn.placing(); return { text: `E: Stil ${it.name.toLowerCase()} her · R: Drej · Q: Læg på lager`, run: () => { if (!furn.confirm()) return 'Der er ikke plads her. Prøv et andet sted.'; save(); return `${it.name} står nu i din lejlighed.`; } }; }
+  if (working) return { text: 'E: Hold fri', run: () => { working = null; return null; } };
   if (seat) return { text: seat.type === 'work' ? 'E: Hold fri' : 'E: Rejs dig', run: () => { standUp(); return null; } };
-  const P = player.position, D = playerHome.door;
-  if (job && near2(...job.targets[0], job.kind === 'garden' ? 3 : 3.5)) return { text: `E: ${job.verb}`, run: () => {
-    job.targets.shift(); setMoney(money + job.pay);
-    if (!job.targets.length) { const m = `${job.done}. Jobbet er færdigt! +${job.pay} kr`; job = null; holdItem(playerFig, null); return m; }
-    return `${job.done}. +${job.pay} kr. ${job.targets.length} tilbage.`;
+  if (task && near2(...task.targets[0], task.kind === 'garden' ? 3 : 3.5)) return { text: `E: ${task.verb}`, run: () => {
+    const wp = wpById(task.kind), b = bonusAt(wp, lv(wp.id).lvl);
+    task.targets.shift(); setMoney(money + b); lv(wp.id).xp += 10;
+    if (!task.targets.length) { startTask(wp); return `${task.kind === 'garden' ? 'Alle bedene fik vand' : 'Pizzaen blev leveret'}! +${b} kr. Her er en ny opgave.`; }
+    return `${task.done}. +${b} kr. ${task.targets.length} tilbage.`;
   } };
-  if (!job && jobSpots.garden && near2(...jobSpots.garden, 2.5)) return { text: 'E: Tag et job som gartner', run: () => startJob('garden') };
-  if (!job && jobSpots.pizza && near2(...jobSpots.pizza, 2.5)) return { text: 'E: Tag et job som pizzabud', run: () => startJob('pizza') };
-  if (job && (near2(...(jobSpots.garden || [1e9, 0]), 2.5) || near2(...(jobSpots.pizza || [1e9, 0]), 2.5))) return { text: 'E: Stop jobbet', run: () => { job = null; holdItem(playerFig, null); return 'Du stoppede jobbet.'; } };
+  { const wp = employer && wpById(employer);
+    if (wp && wp.kind === 'serve' && !working && near2(wp.work.x, wp.work.z, 1.6) && Math.abs(fy - wp.y) < 1.5) return { text: 'E: Start vagten', run: () => { working = wp; vel.set(0, 0, 0); return `Du står bag disken hos ${wp.place}. Du tjener ${fmtKr(wageAt(wp, lv(wp.id).lvl))}.`; } }; }
   for (const e of elevators) {
-    if (near2(...e.lobby, 2.2) && P.y < e.floorY - 2) return { text: `E: Tag elevatoren op til din lejlighed (${e.floorNo}. sal)`, run: () => { ride(e.flat, e.floorY); return `Velkommen hjem! Du bor på ${e.floorNo}. sal i ${e.name}.`; } };
-    if (near2(...e.flat, 2.2) && P.y > e.floorY - 1) return { text: 'E: Tag elevatoren ned til lobbyen', run: () => { ride(e.lobby, CITY.y); return null; } };
+    if (near2(...e.lobby, 2.2) && P.y < e.floorY - 2) return { text: e.home ? `E: Tag elevatoren op til din lejlighed (${e.floorNo}. sal)` : `E: Tag elevatoren op (${floorLabel(e, e.floorY)})`, run: () => { ride(e, true); return null; } };
+    if (near2(...e.flat, 2.2) && Math.abs(P.y - 0.7 - e.floorY) < 1) return { text: e.home ? 'E: Tag elevatoren ned til lobbyen' : 'E: Tag elevatoren ned', run: () => { ride(e, false); return null; } };
   }
   if (plot.near(P)) {
     const st = STAGES[plot.stage];
@@ -259,26 +407,45 @@ function currentAction() {
     } };
   }
   if (near2(D.x, D.z, 2.6)) return { text: D.open ? 'E: Lås døren' : 'E: Lås op med din nøgle 🔑', run: () => { D.open = !D.open; return D.open ? 'Du låste dit hus op.' : 'Du låste døren.'; } };
-  if (playerHome.beds.some((b) => near2(...b, 2.2))) return { text: 'E: Sov i din seng', run: () => { sleepT = 2.2; $('fade').classList.add('show'); return null; } };
-  if (!carry && !job && playerHome.fridges.some((f) => near2(...f, 1.8))) return { text: 'E: Tag en is fra køleskabet', run: () => { take('ice', 'isen'); return 'Du tog en is. Tryk E for at spise den.'; } };
-  if (carry && !job) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${carryName}`, run: () => { eatT = 1.6; return null; } };
+  if (playerHome.beds.some((b) => near2(b[0], b[1], 2.2) && here(b))) return { text: 'E: Sov i din seng', run: () => { sleepT = 2.2; $('fade').classList.add('show'); return null; } };
+  if (!carry && !task && playerHome.fridges.some((f) => near2(f[0], f[1], 1.8) && here(f))) return { text: 'E: Tag en is fra køleskabet', run: () => { take('ice', 'isen'); return 'Du tog en is. Tryk E for at spise den.'; } };
+  if (carry && !task) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${carryName}`, run: () => { eatT = 1.6; return null; } };
   for (const c of myCars) if (near2(c.car.position.x, c.car.position.z, 3.2)) return { text: `E: Kør ${c.name === 'Din bil' ? 'din bil' : 'bilen'}`, run: () => {
     standUp(); driving = c; c.speed = 0; player.position.set(c.car.position.x, c.car.position.y + 0.9, c.car.position.z); c.cols.forEach((k) => { k.off = true; }); playerFig.visible = false; camYaw = c.car.rotation.y + Math.PI;
     return c.name === 'Din bil' ? 'Du startede din bil med nøglen. W/S: gas og bremse, A/D: styr.' : 'Du kører bilen. W/S: gas og bremse, A/D: styr.';
   } };
   let best = null, bd = 1.8;
-  for (const p of pois) if (p.counter) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  for (const p of pois) if (p.counter && fy < CITY.y + 3) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  for (const c of shopCounters) if (Math.abs(fy - c.y) < 1.5) { const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < bd) { bd = d; best = c; } }
+  if (best && best.items) { // butikkerne i mallen
+    const c = best, [what, pr, ex = {}] = c.items[c.k % c.items.length];
+    if (ex.catalog) return { text: 'E: Se møbelkataloget', run: () => { toggleCatalog(true); return null; } };
+    return { text: `E: Køb ${what} (${pr} kr)${c.items.length > 1 ? ' · R: Se en anden' : ''}`, more: () => { c.k++; }, run: () => {
+      if (money < pr) return 'Du har ikke penge nok. Spørg rundt om et job og tjen penge.';
+      setMoney(money - pr); c.k++;
+      if (ex.color) { setColor(ex.color); save(); return `Du købte ${what} og tog den på med det samme!`; }
+      if (ex.item) { take(ex.item, what.replace(/^(en|et) /, '')); return `Du købte ${what}. Tryk E for at nyde det.`; }
+      return `Du købte ${what}! Tak for handlen hos ${c.name}.`;
+    } };
+  }
   if (best) { const c = best.counter, pr = priceOf(best); return { text: `E: Køb ${c.what} (${pr} kr)`, run: () => {
-    if (money < pr) return 'Du har ikke penge nok. Tjen penge ved at arbejde.';
+    if (money < pr) return 'Du har ikke penge nok. Spørg rundt om et job og tjen penge.';
     setMoney(money - pr); take(c.item, c.name); return `Du købte ${c.what}. Tryk E for at nyde det.`;
   } }; }
   bd = 1.5;
-  for (const list of [pois, beachPois, playerHome.seats]) for (const p of list) if (p.seat && !p.occupied) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
-  if (best) return { text: best.type === 'work' ? 'E: Arbejd her (tjen penge)' : best.lie ? 'E: Læg dig' : 'E: Sæt dig', run: () => { seat = best; best.occupied = 'player'; vel.set(0, 0, 0); return best.type === 'work' ? 'Du arbejder. Du tjener 3 kr hvert andet sekund.' : null; } };
+  for (const list of [pois, beachPois, playerHome.seats, upperSeats]) for (const p of list) if (p.seat && !p.occupied && here([0, 0, p.y])) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  const office = employer === 'office';
+  if (best) return { text: best.type === 'work' ? (office ? 'E: Arbejd her' : 'E: Sæt dig (spørg i receptionen om job)') : best.lie ? 'E: Læg dig' : 'E: Sæt dig', run: () => { seat = best; best.occupied = 'player'; vel.set(0, 0, 0); return best.type === 'work' && office ? 'Du arbejder på kontoret. Se din løn i panelet til højre.' : null; } };
   return null;
 }
-let action = null;
+let action = null, jobA = null;
 function interact() { if (!playing) return; const a = currentAction(); if (a && a.run) toast(a.run()); }
+function extraAction() {
+  if (lift || driving || seat || furn.placing()) return null;
+  if (action?.more) return null;
+  if (furn.inFlat(player.position)) { const n = furn.nearest(player.position); return { text: n ? `R: Flyt ${n.name.toLowerCase()} · B: Indret` : 'B: Indret' }; }
+  return null;
+}
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -286,7 +453,16 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  if (playing && driving) {
+  if (playing && lift) {
+    lift.t += dt;
+    const k = Math.min(1, lift.t / lift.dur), c = (q) => Math.min(1, Math.max(0, q)), yk = c((k - 0.15) / 0.7), e = yk < 0.5 ? 2 * yk * yk : 1 - (-2 * yk + 2) ** 2 / 2;
+    const mid = lift.e.shaft || lift.e.flat, [A, Bp, f] = k < 0.5 ? [lift.from, mid, c(k / 0.15)] : [mid, lift.to, c((k - 0.85) / 0.15)];
+    const x = A[0] + (Bp[0] - A[0]) * f, z = A[1] + (Bp[1] - A[1]) * f;
+    cab.position.set(x, lift.y0 + (lift.y1 - lift.y0) * e, z);
+    player.position.set(x, cab.position.y + 0.7, z); vel.set(0, 0, 0); onGround = true;
+    animateFigure(playerFig, t, 0); playerFig.position.y -= 0.7; body.scale.set(1, 1, 1);
+    if (k >= 1) endRide();
+  } else if (playing && driving) {
     const c = driving, car = c.car;
     car.position.x = player.position.x; car.position.z = player.position.z;   // trafikken kan skubbe
     const maxV = keys.run ? 30 : 20;
@@ -304,8 +480,9 @@ renderer.setAnimationLoop(() => {
     player.position.set(car.position.x, car.position.y + 0.9, car.position.z); player.rotation.y = car.rotation.y;
     if (!dragging) { let d = car.rotation.y + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * 2.5); }
     vel.set(0, 0, 0); onGround = true;
-  } else if (playing && (transit.riding() || seat)) {
-    if (seat && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) standUp();
+  } else if (playing && (transit.riding() || seat || working)) {
+    if ((seat || working) && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) { standUp(); working = null; }
+    if (working) { player.position.set(working.work.x, working.y + 0.7, working.work.z); player.rotation.y = working.work.face; }
     if (seat) { player.position.set(seat.x, playerFloor(seat.x, seat.z, player.position.y) + 0.7, seat.z); player.rotation.y = seat.face; }
     vel.set(0, 0, 0); onGround = true;
     animateFigure(playerFig, t, 0); playerFig.position.y -= 0.7; body.scale.set(1, 1, 1);
@@ -359,11 +536,15 @@ renderer.setAnimationLoop(() => {
     if (seat?.lie) { playerFig.rotation.x = -1.35; playerFig.position.y = -0.7 + (seat.lieH || 0.6); playerFig.position.z = 0.85; arms[0].rotation.x = arms[1].rotation.x = 0.3; }
     else if (seat || transit.riding() === 'bus') { playerFig.position.y = -0.7 + (seat ? (seat.sh ?? 0.4) : 0.5) - 0.1; arms[0].rotation.x = arms[1].rotation.x = -0.7; }
     if (eatT > 0) { eatT -= dt; arms[1].rotation.x = -2.5; head.rotation.x = -0.15; if (eatT <= 0) { eatT = 0; head.rotation.x = 0; toast(`Mmm! ${carryName[0].toUpperCase()}${carryName.slice(1)} var lækker.`); carry = null; holdItem(playerFig, null); } }
-    else if (carry || job) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
+    else if (carry || task) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
     player.userData.riding = !!(transit.riding() || driving);
-    if (seat && seat.type === 'work') { workT += dt; arms[0].rotation.x = -1.1 + Math.sin(t * 12) * 0.08; arms[1].rotation.x = -1.1 + Math.cos(t * 12) * 0.08; if (workT > 2) { workT = 0; setMoney(money + 3); toast(`Du arbejder ... +3 kr (${money} kr i alt)`); } }
-    marker.visible = !!job;
-    if (job) { const [mx, mz] = job.targets[0]; marker.position.set(mx, groundAt(mx, mz) + 3.2 + Math.sin(t * 3) * 0.3, mz); marker.rotation.y = t; }
+    if (seat && seat.type === 'work') { arms[0].rotation.x = -1.1 + Math.sin(t * 12) * 0.08; arms[1].rotation.x = -1.1 + Math.cos(t * 12) * 0.08; }
+    if (working) { arms[0].rotation.x = -0.9 + Math.sin(t * 3) * 0.3; arms[1].rotation.x = -0.9 + Math.cos(t * 2.6) * 0.3; }
+    workTick(dt);
+    furn.update(player);
+    if (furn.placing() && !furn.inFlat(player.position) && !lift) furnKey('q');
+    marker.visible = !!task;
+    if (task) { const [mx, mz] = task.targets[0]; marker.position.set(mx, groundAt(mx, mz) + 3.2 + Math.sin(t * 3) * 0.3, mz); marker.rotation.y = t; }
     plot.update(dt);
     const umb = weather.rain > 0.3 && !insideBuilding(player.position.x, player.position.z, player.position.y) && !driving && transit.riding() !== 'train' && player.position.y > SWIM_Y + 0.8;
     playerFig.userData.umbrella.visible = umb; if (umb && !carry && !seat) { arms[1].rotation.x = -0.5; arms[1].rotation.z = 0.6; } else arms[1].rotation.z = 0.25;
@@ -371,9 +552,10 @@ renderer.setAnimationLoop(() => {
     { const D = playerHome.door; D.t += ((D.open ? 1 : 0) - D.t) * Math.min(1, dt * 4); D.panel.position.z = D.z + D.t * 2.9; D.col.off = D.open; }
     if (sleepT > 0) { sleepT -= dt; if (sleepT < 1.1 && $('fade').classList.contains('show')) { $('fade').classList.remove('show'); weatherFx.set('sol'); weatherFx.setHour(7); toast('Du sov godt! Godmorgen, klokken er 7.'); } }
     toast(transit.update(dt, t, player, playerFig));
-    action = currentAction();
-    $('prompt').textContent = action ? action.text : '';
-    $('prompt').classList.toggle('show', !!action);
+    action = currentAction(); jobA = jobAction(); const extra = extraAction();
+    const ptxt = [action?.text, jobA?.text, extra?.text].filter(Boolean).join(' · ');
+    $('prompt').textContent = ptxt;
+    $('prompt').classList.toggle('show', !!ptxt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 
     for (let i = fruits.length - 1; i >= 0; i--) {
@@ -402,14 +584,15 @@ renderer.setAnimationLoop(() => {
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
   // kamera der følger, men ikke går under jorden, og som bliver under loftet indenfor
-  const inside = insideBuilding(player.position.x, player.position.z, player.position.y);
-  const dist = inside ? Math.min(camDist, 6.5) : driving ? Math.max(camDist, 13) : camDist;
+  const inside = lift ? null : insideBuilding(player.position.x, player.position.z, player.position.y);
+  const dist = lift ? 9 : inside ? Math.min(camDist, 6.5) : driving ? Math.max(camDist, 13) : camDist;
+  if (lift) camPitch += (0.14 - camPitch) * Math.min(1, dt * 2);
   let cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
   let cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
   if (inside) { cx = Math.min(inside.rect.maxX - 0.6, Math.max(inside.rect.minX + 0.6, cx)); cz = Math.min(inside.rect.maxZ - 0.6, Math.max(inside.rect.minZ + 0.6, cz)); }
-  let cy = Math.max(player.position.y + Math.sin(camPitch) * dist, playerFloor(cx, cz, player.position.y) + 1);
+  let cy = Math.max(player.position.y + Math.sin(camPitch) * dist, lift ? 0 : playerFloor(cx, cz, player.position.y) + 1);
   if (inside) cy = Math.min(cy, inside.ceil - 0.8);
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * (inside ? 14 : 10)));
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * (inside ? 14 : lift ? 20 : 10)));
   camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
   sun.position.copy(player.position).add(weather.sunDir);
   sun.target.position.copy(player.position);
@@ -425,8 +608,8 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z);
-camera.position.set(START.x, player.position.y + 5, START.z + 12);
+player.position.set(START.x, START.y + 0.8, START.z);
+camera.position.set(START.x - 3, player.position.y + 1.6, START.z - 4);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.22, 0.5, 0.92);
@@ -454,4 +637,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { plot, setMoney, job: () => job && job.title, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

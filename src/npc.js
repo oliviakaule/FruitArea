@@ -299,8 +299,8 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
         }
       }
       if (!(n.state === 'do' && n.poi?.seat) && n.zone !== 'staff') pushOut(p, 0.45);
-      if (dPlayer < 1.2 && dPlayer > 0.001 && !player.userData.riding) { const k = (1.2 - dPlayer) / dPlayer; player.position.x += (player.position.x - p.x) * k; player.position.z += (player.position.z - p.z) * k; }
-      p.y = floorAt(p.x, p.z);
+      if (dPlayer < 1.2 && dPlayer > 0.001 && !player.userData.riding && Math.abs(player.position.y - 0.7 - p.y) < 1.5) { const k = (1.2 - dPlayer) / dPlayer; player.position.x += (player.position.x - p.x) * k; player.position.z += (player.position.z - p.z) * k; }
+      p.y = n.zone === 'staff' && n.poi?.y !== undefined ? n.poi.y : floorAt(p.x, p.z);
       n.root.visible = dPlayer < 95;
       if (!n.root.visible) continue;
       // ting i hånden

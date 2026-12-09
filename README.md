@@ -2,9 +2,9 @@
 
 Et 3D-spil i **Frutiger Aero**-stil: blanke bobler, klar himmel, vand og frisk grøn natur.
 
-Du starter midt i en stor glasby med gadenet, karréer og bygninger med luft imellem. Der kører biler i gaderne og en monorail rundt om byen, og der er busstoppesteder, reklameskærme, frugtboder, en park med sø og løbesti og tårne med grønne tagterrasser og gangbroer.
+Du vågner i **din lejlighed på 21. sal i Himmelhuset** og tager glaselevatoren ned til en stor glasby med gadenet, karréer og bygninger med luft imellem. Der kører biler i gaderne og en monorail rundt om byen, og der er busstoppesteder, reklameskærme, frugtboder, en park med sø og løbesti og tårne med grønne tagterrasser og gangbroer.
 
-Du kan gå ind i fire bygninger: **Boblemallen** (butikker, isbar, food court, akvarie-globus med fisk, balkon og frugtbod), **Café Dråben** (borde, disk og terrasse), kontortårnet **Lysets Hus** (reception, kontorpladser og elevatorer) og lejlighedshuset **Boblehusene** (stue med tv, køkken med spisebord, soveværelse og spillerum med arkademaskine).
+Du kan gå ind i fire bygninger: **Boblemallen** (to etager med 18 butikker: tøj, sko, elektronik, legetøj, bøger, blomster, apotek, sport, smykker, dyrehandel, spil, musik, parfume, kunst, møbler, isbar og to caféer, plus food court, akvarie-globus og en glaselevator op til 1. sal), **Café Dråben** (borde, disk og terrasse), kontortårnet **Lysets Hus** (reception, kontorpladser og elevatorer) og lejlighedshuset **Boblehusene** (stue med tv, køkken med spisebord, soveværelse og spillerum med arkademaskine).
 
 To busser kører en rundtur gennem byen og ud til **stranden** øst for byen, og monorail-toget holder ved fire stationer. Ved stranden er der palmer, liggestole, en mole med glaspavillon, klart vand med fisk og vandmænd, vindmøller og en regnbue.
 
@@ -12,24 +12,31 @@ NPC'erne har et hverdagsliv: de shopper, køber kakao, is og frugt og sætter si
 
 Uden for byen ligger bakkede enge med en flod og en bro. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste.
 
-Alle bygninger bruges til noget: Hotel Boblen, Biblioteket, Skolen, Biografen og boligerne Himmelhuset, Havehuset og Boblehusene, hvor alle NPC'erne bor. I **Madgaden** ligger seks madboder (pizza, bageri, sushi, juice, burger og nudler) med personale bag disken, og der står også personale i caféen og mallens butikker. To tog kører rundt, og stationerne har venteplads, bænke og afgangstavle. En gang imellem regner det; vejret står øverst på skærmen, og NPC'erne finder paraplyen frem.
+Byen er fuld af høje tårne (op til 150 meter), og alle bygninger bruges til noget: Hotel Boblen, Biblioteket, Skolen, Biografen, Hospitalet, Rådhuset, Fitnesscentret, Museet, Kontorbyen og boligerne Himmelhuset, Havehuset, Boblehusene, Solhuset, Bølgehuset, Skyhuset og Stjernehuset, hvor alle NPC'erne bor. I **Madgaden** ligger seks madboder (pizza, bageri, sushi, juice, burger og nudler) med personale bag disken, og der står også personale i caféen og mallens butikker. To tog kører rundt, og stationerne har venteplads, bænke og afgangstavle. En gang imellem regner det; vejret står øverst på skærmen, og NPC'erne finder paraplyen frem.
 
 Du har dit **eget hus** i den vestlige del af byen, som du låser op med din nøgle, og din egen bil holder ude foran. Der står også biler ved kontoret og ved stranden, som du kan køre.
 
-Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kommer lys i vinduerne, og stjernerne kommer frem. Parkpassere vander blomsterbedene, og en gadefejer holder pladsen ren. Lejlighedstårnene Himmelhuset og Havehuset har lobby med reception og elevatorer, og du har din egen lejlighed på 10. sal i Himmelhuset.
+Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kommer lys i vinduerne, og stjernerne kommer frem. Parkpassere vander blomsterbedene, og en gadefejer holder pladsen ren. Lejlighedstårnene Himmelhuset og Havehuset har lobby med reception og elevatorer, og du bor selv på 21. sal i Himmelhuset. Når du tager elevatoren, kører en glaskabine op eller ned gennem tårnet, og du kan se etagerne og byen fare forbi.
 
-**Penge:** tjen penge som gartner (ved skuret i parken), pizzabud (ved Pizzeria Boble) eller ved et skrivebord på kontoret. Brug pengene på mad, eller byg dit **drømmehus** på byggegrunden ved vejen til stranden i tre trin. Penge og byggeri bliver gemt i browseren.
+**Job og penge:** gå rundt i byen og spørg om job med **F**: på caféen, i Madgadens boder, i mallens butikker, i tårnenes lobby, hos parkens gartnere, som pizzabud eller på kontoret (der skal du først have niveau 3 et andet sted). Nogle steder siger nej, men spørg igen i morgen. Når du arbejder, viser panelet i højre side din løn pr. sekund, hvor længe du har arbejdet, hvad du har tjent og dit niveau. Jo mere du arbejder, jo højere niveau, og jo højere løn.
+
+**Indret din lejlighed:** tryk **B** i din lejlighed for at åbne møbelkataloget (eller køb møbler i Boble Bolig i mallen, så bliver de bragt hjem). Stil møblerne hvor du vil, drej dem med **R**, og flyt dem igen senere. Du kan sidde i sofaer og stole og sove i sengen.
+
+Brug pengene på mad, tøj (Boble Mode giver dig en ny farve) og ting i mallen, møbler, eller byg dit **drømmehus** på byggegrunden ved vejen til stranden i tre trin. Penge, job, møbler og byggeri bliver gemt i browseren.
 
 Du kan selv gøre mange af de samme ting med **E**: hoppe på og af bussen og toget, køre bil, låse dit hus op, sove i din seng, sætte dig, lægge dig i en liggestol, købe og spise eller drikke. På dybt vand svømmer du.
 
-Tip: Tilføj `#mall`, `#cafe`, `#kontor`, `#lejlighed` eller `#strand` til adressen for at starte et af de steder.
+Tip: Tilføj `#pladsen`, `#mall`, `#cafe`, `#kontor`, `#boblehusene` eller `#strand` til adressen for at starte et af de steder.
 
 ## Styring
 
 - Gå: WASD eller piletaster
 - Løb: Shift
 - Hop: mellemrum
-- Gør ting (hop på bus/tog, sæt dig, køb, spis): E
+- Gør ting (hop på bus/tog, sæt dig, køb, spis, elevator, start vagten): E
+- Spørg om job / stop vagten: F
+- Indret lejligheden (møbelkatalog): B
+- Drej møbel / flyt møbel / se en anden vare: R · læg møbel på lager: Q
 - Kamera: træk med musen, zoom med musehjulet
 - På telefon/tablet: knapperne nederst på skærmen
 - Grafik: knappen øverst til højre skifter mellem høj og lav grafik. Spillet skifter selv til lav, hvis det kører langsomt.
