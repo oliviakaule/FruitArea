@@ -6,6 +6,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from './world.js';
 import { addDistrict, addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
+import { makeFigure, animateFigure } from './character.js';
+import { addNPCs } from './npc.js';
 import { WORLD, WATER_Y, CITY, buildTerrain, groundAt, randomLandSpot } from './terrain.js';
 
 const FRUIT_COUNT = 40;
@@ -62,16 +64,12 @@ const bubbles = Array.from({ length: 70 }, () => {
   return b;
 });
 
-// Spilleren: en blank aqua-boble med øjne
+// Spilleren: en blank, blå gelé-figur
 const player = new THREE.Group();
-const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 32, 24), new THREE.MeshPhysicalMaterial({
-  color: 0x29c4ff, roughness: 0.1, clearcoat: 1, iridescence: 0.4 }));
-body.castShadow = true;
-const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0a2a44 });
-const shine = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-shine.position.set(-0.3, 0.4, 0.45);
-[-0.22, 0.22].forEach((ex) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), eyeMat); e.position.set(ex, 0.12, 0.64); body.add(e); });
-body.add(shine);
+const body = new THREE.Group();
+const playerFig = makeFigure(0x0a74ff);
+playerFig.position.y = -0.7;
+body.add(playerFig);
 player.add(body);
 scene.add(player);
 
@@ -140,7 +138,13 @@ function win() {
   $('start').textContent = 'Spil igen';
   $('overlay').classList.remove('hidden');
 }
-const floorAt = (x, z) => Math.max(groundAt(x, z), WATER_Y - 0.15); // boblen flyder på vandet
+const floorAt = (x, z) => Math.max(groundAt(x, z), WATER_Y - 0.15); // figuren kan gå på vandet
+const npcSpots = [
+  ...Array.from({ length: 14 }, () => { const a = Math.random() * 6.28, r = 14 + Math.random() * 45; return [CITY.x + Math.cos(a) * r, 0, CITY.z + Math.sin(a) * r]; }),
+  ...Array.from({ length: 6 }, (_, i) => [Math.random() * 16 - 8, 0, 50 - i * 18]),
+  ...Array.from({ length: 16 }, () => randomLandSpot(15, 220)),
+];
+const updateNPCs = addNPCs(scene, { count: npcSpots.length, spots: npcSpots, floorAt, colliders, camera });
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -185,11 +189,12 @@ renderer.setAnimationLoop(() => {
     else if (player.position.y - 0.7 > g + 0.3) onGround = false;
     if (onGround && player.position.y - 0.7 < g) player.position.y = g + 0.7;
 
-    // squash, stretch og vippen når den går
-    const moving = Math.hypot(vel.x, vel.z) > 0.5;
-    const s = onGround ? 1 + (moving ? Math.sin(t * 14) * 0.05 : 0) : 1 + Math.min(0.25, Math.abs(vel.y) * 0.02);
+    // gå-animation, og lidt strækning i luften
+    const sp = Math.hypot(vel.x, vel.z);
+    animateFigure(playerFig, t, onGround ? sp : 0);
+    playerFig.position.y -= 0.7;
+    const s = onGround ? 1 : 1 + Math.min(0.15, Math.abs(vel.y) * 0.012);
     body.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
-    body.position.y = onGround && moving ? Math.abs(Math.sin(t * 7)) * 0.15 : 0;
 
     for (let i = fruits.length - 1; i >= 0; i--) {
       if (fruits[i].position.distanceTo(player.position) < 1.6) {
@@ -210,6 +215,7 @@ renderer.setAnimationLoop(() => {
 
   fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.25; });
   updaters.forEach((u) => u(dt, t));
+  updateNPCs(dt, t, player);
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
   // kamera der følger, men ikke går under jorden
