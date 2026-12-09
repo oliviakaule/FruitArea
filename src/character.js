@@ -19,7 +19,7 @@ export function makeFigure(color) {
   const c = new THREE.Color(color);
   const mat = new THREE.MeshPhysicalMaterial({
     color: c, emissive: c.clone().multiplyScalar(0.18), roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03,
-    sheen: 0.4, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.3), iridescence: 0.15, envMapIntensity: 1.1,
+    sheen: 0.4, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.3), iridescence: 0.15, envMapIntensity: 1.1, side: THREE.DoubleSide,
   });
   const fig = new THREE.Group();
   const body = new THREE.Mesh(bodyGeo, mat);

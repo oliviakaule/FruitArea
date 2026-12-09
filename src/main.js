@@ -5,10 +5,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from './world.js';
-import { addDistrict, addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
+import { addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
 import { makeFigure, animateFigure } from './character.js';
 import { addNPCs } from './npc.js';
-import { addCityLife } from './citylife.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal } from './city.js';
 import { WORLD, WATER_Y, CITY, buildTerrain, groundAt, randomLandSpot } from './terrain.js';
 
 const FRUIT_COUNT = 40;
@@ -45,8 +45,7 @@ scene.add(sun, sun.target);
 // Landskab, by og natur
 const waterFx = waterMaterial();
 buildTerrain(scene, waterFx.mat);
-const { colliders, towers } = addDistrict(scene, CITY, groundAt);
-const updateCity = addCityLife(scene, CITY, groundAt, colliders, towers);
+const updateCity = buildCity(scene);
 addFarSkyline(scene);
 const spots = (n, minR, maxR) => Array.from({ length: n }, () => randomLandSpot(minR, maxR));
 addTrees(scene, spots(260, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
@@ -80,14 +79,18 @@ const fruitKinds = [0xff3b3b, 0xffa21f, 0x9bd23c, 0xa64dff, 0xffe03a];
 const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x4cc93a, roughness: 0.25, clearcoat: 0.8 });
 const fruits = [];
 const fruitGlow = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false });
-function spawnFruit(inCity) {
+const probe = new THREE.Vector3();
+function freeSpot(x, z) { probe.set(x, 0, z); pushOut(probe, 1.2); return Math.hypot(probe.x - x, probe.z - z) < 0.01; }
+function spawnFruit(kind) {
   let x, y, z;
-  if (inCity) {
-    const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 50;
-    x = CITY.x + Math.cos(a) * r; z = CITY.z + Math.sin(a) * r;
-    if (colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1.5)) return spawnFruit(true);
+  if (kind === 'inside') {
+    const b = buildings[Math.floor(Math.random() * buildings.length)];
+    do { x = b.rect.minX + 2 + Math.random() * (b.rect.maxX - b.rect.minX - 4); z = b.rect.minZ + 2 + Math.random() * (b.rect.maxZ - b.rect.minZ - 4); } while (!freeSpot(x, z));
     y = groundAt(x, z);
-  } else [x, y, z] = randomLandSpot(8, 230);
+  } else if (kind === 'city') {
+    do { [x, z] = cityLocal((Math.random() - 0.5) * 190, (Math.random() - 0.5) * 190); } while (!freeSpot(x, z) || insideBuilding(x, z));
+    y = groundAt(x, z);
+  } else [x, y, z] = randomLandSpot(8, 235);
   const f = new THREE.Group();
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), new THREE.MeshPhysicalMaterial({
     color: fruitKinds[Math.floor(Math.random() * fruitKinds.length)], roughness: 0.15, clearcoat: 1 }));
@@ -125,11 +128,16 @@ renderer.domElement.addEventListener('wheel', (e) => { camDist = Math.min(30, Ma
 // Spiltilstand
 const $ = (id) => document.getElementById(id);
 const vel = new THREE.Vector3();
-const START = new THREE.Vector3(CITY.x, 0, CITY.z + 24);
+const START = new THREE.Vector3(CITY.x, 0, CITY.z + 10);
+{ // #mall, #cafe eller #kontor i adressen starter dig inde i bygningen
+  const id = { '#mall': 'mall', '#cafe': 'cafe', '#kontor': 'office' }[location.hash];
+  const b = id && buildings.find((x) => x.id === id);
+  if (b) START.set(b.doorIn[0], 0, b.doorIn[1]);
+}
 let score = 0, playing = false, onGround = false;
 function reset() {
   fruits.forEach((f) => scene.remove(f)); fruits.length = 0;
-  for (let i = 0; i < FRUIT_COUNT; i++) spawnFruit(i < 12);
+  for (let i = 0; i < FRUIT_COUNT; i++) spawnFruit(i < 6 ? 'inside' : i < 24 ? 'city' : 'meadow');
   player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z); vel.set(0, 0, 0);
   score = 0; $('score').textContent = `0/${FRUIT_COUNT}`;
 }
@@ -141,12 +149,7 @@ function win() {
   $('overlay').classList.remove('hidden');
 }
 const floorAt = (x, z) => Math.max(groundAt(x, z), WATER_Y - 0.15); // figuren kan gå på vandet
-const npcSpots = [
-  ...Array.from({ length: 34 }, () => { const a = Math.random() * 6.28, r = 8 + Math.random() * 50; return [CITY.x + Math.cos(a) * r, 0, CITY.z + Math.sin(a) * r]; }),
-  ...Array.from({ length: 6 }, (_, i) => [Math.random() * 16 - 8, 0, 50 - i * 18]),
-  ...Array.from({ length: 16 }, () => randomLandSpot(15, 220)),
-];
-const updateNPCs = addNPCs(scene, { count: npcSpots.length, spots: npcSpots, floorAt, colliders, camera });
+const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, meadowSpots: Array.from({ length: 16 }, () => randomLandSpot(15, 220)) });
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -177,11 +180,8 @@ renderer.setAnimationLoop(() => {
     vel.y -= 28 * dt;
     player.position.addScaledVector(vel, dt);
 
-    // kollision med tårne, kupler og springvand
-    for (const c of colliders) {
-      const dx = player.position.x - c.x, dz = player.position.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.7;
-      if (d < min && d > 0.001) { player.position.x = c.x + (dx / d) * min; player.position.z = c.z + (dz / d) * min; }
-    }
+    // kollision med bygninger, vægge og inventar
+    pushOut(player.position, 0.7);
     // verdens kant
     const r = Math.hypot(player.position.x, player.position.z);
     if (r > WORLD) { player.position.x *= WORLD / r; player.position.z *= WORLD / r; }
@@ -221,11 +221,15 @@ renderer.setAnimationLoop(() => {
   updateCity(dt, t, player);
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
-  // kamera der følger, men ikke går under jorden
-  const cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
-  const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-  const cy = Math.max(player.position.y + Math.sin(camPitch) * camDist, floorAt(cx, cz) + 1);
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
+  // kamera der følger, men ikke går under jorden, og som bliver under loftet indenfor
+  const inside = insideBuilding(player.position.x, player.position.z);
+  const dist = inside ? Math.min(camDist, 6.5) : camDist;
+  let cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
+  let cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
+  if (inside) { cx = Math.min(inside.rect.maxX - 0.6, Math.max(inside.rect.minX + 0.6, cx)); cz = Math.min(inside.rect.maxZ - 0.6, Math.max(inside.rect.minZ + 0.6, cz)); }
+  let cy = Math.max(player.position.y + Math.sin(camPitch) * dist, floorAt(cx, cz) + 1);
+  if (inside) cy = Math.min(cy, inside.ceil - 0.8);
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * (inside ? 14 : 10)));
   camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
   sun.position.set(player.position.x + 30, player.position.y + 60, player.position.z + 15);
   sun.target.position.copy(player.position);

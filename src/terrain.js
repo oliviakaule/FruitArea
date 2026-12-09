@@ -1,14 +1,15 @@
 // Den åbne verden: bakket landskab med flod, stier, bro og en flad bydel.
 import * as THREE from 'three';
 
-export const WORLD = 240;            // man kan gå inden for denne radius
+export const WORLD = 250;            // man kan gå inden for denne radius
 export const WATER_Y = -0.6;
-export const CITY = { x: 0, z: -150, r: 70 };
+export const CITY = { x: 0, z: -125, half: 100, y: 0.8 };
+export const cityRectDist = (x, z) => Math.max(Math.abs(x - CITY.x), Math.abs(z - CITY.z)) - CITY.half;
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-export const riverZ = (x) => 30 * Math.sin(x / 55) + 10 * Math.sin(x / 23);
+export const riverZ = (x) => 70 + 30 * Math.sin(x / 55) + 10 * Math.sin(x / 23);
 // Stien: fra start (0,60) mod nord til byen, plus en ring-sti rundt
-const pathPts = [[0, 70], [4, 30], [0, 0], [-6, -40], [0, -80]];
+const pathPts = [[0, -26], [3, 30], [0, 80], [-6, 130], [0, 190]];
 function distToPath(x, z) {
   let best = Infinity;
   for (let i = 0; i < pathPts.length - 1; i++) {
@@ -17,7 +18,7 @@ function distToPath(x, z) {
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
   }
-  const ring = Math.abs(Math.hypot(x, z - 10) - 120);
+  const ring = Math.abs(Math.hypot(x, z - 120) - 85);
   return Math.min(best, ring);
 }
 
@@ -27,8 +28,7 @@ export function terrainHeight(x, z) {
   h += smooth(180, 250, r) * 6;                      // bakker ved verdens kant
   const dr = Math.abs(z - riverZ(x));
   h -= (1 - smooth(4, 16, dr)) * (h - WATER_Y + 1.6); // flodlejet
-  const dc = Math.hypot(x - CITY.x, z - CITY.z);
-  h = THREE.MathUtils.lerp(h, 0.8, 1 - smooth(CITY.r - 10, CITY.r + 15, dc)); // flad by
+  h = THREE.MathUtils.lerp(h, CITY.y, 1 - smooth(-2, 22, cityRectDist(x, z))); // flad by
   h -= (1 - smooth(1.5, 3.5, distToPath(x, z))) * 0.15;
   return h;
 }
@@ -43,7 +43,7 @@ export function bridgeHeight(x, z) {
 export const groundAt = (x, z) => Math.max(terrainHeight(x, z), bridgeHeight(x, z));
 
 export function buildTerrain(scene, waterMat) {
-  const size = 520, seg = 260;
+  const size = 560, seg = 280;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
@@ -56,7 +56,7 @@ export function buildTerrain(scene, waterMat) {
     c.copy(grassA).lerp(grassB, 0.5 + 0.5 * Math.sin(x * 0.07) * Math.cos(z * 0.06));
     c.lerp(sand, 1 - smooth(WATER_Y + 0.2, WATER_Y + 1.0, h));
     c.lerp(path, 1 - smooth(1.6, 2.8, distToPath(x, z)));
-    c.lerp(plaza, 1 - smooth(CITY.r - 14, CITY.r - 6, Math.hypot(x - CITY.x, z - CITY.z)));
+    c.lerp(plaza, 1 - smooth(0, 3, cityRectDist(x, z)));
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -70,7 +70,7 @@ export function buildTerrain(scene, waterMat) {
   outer.rotation.x = -Math.PI / 2; outer.position.y = 7;
   scene.add(outer);
 
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y;
   scene.add(water);
 
@@ -101,9 +101,9 @@ export function randomLandSpot(minR = 0, maxR = 220, avoidCity = true) {
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const h = terrainHeight(x, z);
     if (h < WATER_Y + 0.6) continue;
-    if (avoidCity && Math.hypot(x - CITY.x, z - CITY.z) < CITY.r + 5) continue;
+    if (avoidCity && cityRectDist(x, z) < 8) continue;
     if (distToPath(x, z) < 3) continue;
     return [x, h, z];
   }
-  return [0, terrainHeight(0, 60), 60];
+  return [0, terrainHeight(0, 40), 40];
 }
