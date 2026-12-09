@@ -26,6 +26,8 @@ Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kom
 
 **Hjemme:** sæt dig i sofaen foran fladskærmen for at se tv (R skifter kanal). Når du sover, bliver det morgen igen. Om natten går de fleste hjem, skyggerne er bløde, og det regner ikke indenfor.
 
+**Kort (M):** et kort over byen, der viser, hvor du er, og hvor dine lejligheder og dit penthouse ligger. Vælg *Vis vej*, så peger pilen øverst på skærmen derhen, eller vælg *Tag derhen*, så kører boble-taxaen dig direkte hjem.
+
 **Rum med vægge og døre:** hver lejlighed har et soveværelse og et badeværelse med bruser, badekar (du kan lægge dig i det), toilet og håndvask. Dørene går selv op, når du kommer hen til dem.
 
 **Indret din lejlighed:** møbelkataloget har 58 møbler i seks kategorier (stue, køkken, sove, bad, leg og pynt), fx sofaer i fem farver, hjørnesofa, sækkestole, flygel, pejs, køjeseng, klædeskab, badekar, billardbord, jukeboks, gamerbord, palmer og springvand. Tryk **B** i din lejlighed for at åbne møbelkataloget (eller køb møbler i Boble Bolig i mallen, så bliver de bragt hjem). Stil møblerne hvor du vil, drej dem med **R**, og flyt dem igen senere. Du kan sidde i sofaer og stole og sove i sengen.

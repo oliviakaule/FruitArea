@@ -14,6 +14,7 @@ import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
 import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools, doors } from './city.js';
 import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
+import { createMap } from './map.js';
 import { createFurnishers, CATALOG, CATS, byId, SCREEN } from './furnish.js';
 import { createService } from './jobplay.js';
 import { createPhone } from './phone.js';
@@ -161,13 +162,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') jobInteract();
   if (e.code === 'KeyB') toggleCatalog();
   if (e.code === 'KeyP' && playing) phone.toggle();
+  if (e.code === 'KeyM' && playing) map.toggle();
   if (e.code === 'KeyR') furnKey('r');
   if (e.code === 'KeyQ') furnKey('q');
-  if (e.code === 'Escape') { toggleCatalog(false); furnKey('q'); if (phone.open()) phone.toggle(false); }
+  if (e.code === 'Escape') { toggleCatalog(false); furnKey('q'); if (phone.open()) phone.toggle(false); if (map.open()) map.toggle(false); }
 });
 addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
 document.querySelectorAll('#touch button').forEach((b) => {
-  const tap = { use: interact, job: jobInteract, build: () => toggleCatalog(), turn: () => furnKey('r'), phone: () => playing && phone.toggle() }[b.dataset.k];
+  const tap = { use: interact, job: jobInteract, build: () => toggleCatalog(), turn: () => furnKey('r'), phone: () => playing && phone.toggle(), map: () => playing && map.toggle() }[b.dataset.k];
   if (tap) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); }); return; }
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[b.dataset.k] = true; });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => { keys[b.dataset.k] = false; }));
@@ -409,6 +411,18 @@ const cab = (() => {
   g.visible = false; g.userData.dyn = true; scene.add(g); return g;
 })();
 let lift = null;
+// Kortet (M)
+let guide = null, mapT = 0;
+const map = createMap({ owns: (id) => owned.has(id), homeId: () => homeId, player, camYaw: () => camYaw,
+  onGuide: (g) => { guide = g; $('near-lbl').textContent = '🏠 Hjem'; toast(`Pilen øverst viser nu vejen til ${g.name}.`); },
+  onGoHome: (f) => {
+    if (driving) { toast('Stig ud af bilen først (E).'); return; }
+    if (lift) return;
+    standUp(); vel.set(0, 0, 0); guide = null; $('near-lbl').textContent = 'Nærmeste';
+    player.position.set(f.elev[0], f.floorY + 0.8, f.elev[1]);
+    toast(`🫧 Du tog boble-taxaen hjem til ${f.pent ? `penthouset i ${f.name}` : `din lejlighed i ${f.name}`}.`);
+  } });
+$('map-close').addEventListener('click', () => map.toggle(false));
 const floorLabel = (e, y) => { if (e.label) return e.label(y); const n = Math.round((y - e.base) / e.fh) + 1; return n < 1 ? (e.home ? 'Lobbyen' : 'Stueetagen') : `${n}. sal`; };
 function ride(e, up) {
   standUp();
@@ -614,6 +628,7 @@ renderer.setAnimationLoop(() => {
     watching = w2;
     if (watching && (tvT += dt) > 0.1) { tvT = 0; drawChannel(tvCtx, 256, 144, t, tvCh); SCREEN.map.needsUpdate = true; }
     furn.update(player);
+    if ((mapT += dt) > 0.3) { mapT = 0; map.update(); }
     // dørene i lejlighederne går op, når du kommer hen til dem
     for (const d of doors) {
       const near = Math.abs(player.position.y - d.y) < 3 && Math.hypot(player.position.x - d.x, player.position.z - d.z) < 2.3;
@@ -643,9 +658,14 @@ renderer.setAnimationLoop(() => {
         if (score >= FRUIT_COUNT) win();
       }
     }
-    // pil mod nærmeste frugt
+    // pil mod nærmeste frugt (eller vejen hjem, hvis du har valgt den på kortet)
     let near = null, nd = Infinity;
-    for (const f of fruits) { const d = f.position.distanceTo(player.position); if (d < nd) { nd = d; near = f; } }
+    if (guide) {
+      const gf = guide.flat, p = player.position;
+      if (p.x > gf.rect.minX && p.x < gf.rect.maxX && p.z > gf.rect.minZ && p.z < gf.rect.maxZ && Math.abs(p.y - 0.8 - gf.floorY) < 2) { guide = null; $('near-lbl').textContent = 'Nærmeste'; toast(`Velkommen hjem i ${gf.pent ? 'dit penthouse' : 'din lejlighed'}!`); }
+      else { near = { position: new THREE.Vector3(guide.x, p.y, guide.z) }; nd = Math.hypot(guide.x - p.x, guide.z - p.z); if (nd < 3 && !guide.told) { guide.told = true; toast('Tag elevatoren op (E)'); } }
+    }
+    if (!near) for (const f of fruits) { const d = f.position.distanceTo(player.position); if (d < nd) { nd = d; near = f; } }
     if (near) {
       const ang = Math.atan2(near.position.x - player.position.x, near.position.z - player.position.z) - camYaw;
       $('arrow').style.transform = `rotate(${-ang + Math.PI}rad)`;
@@ -716,4 +736,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { doors, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { doors, map, guide: () => guide, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

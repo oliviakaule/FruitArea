@@ -10,7 +10,7 @@
   <body>
     <div id="hud">
       <div class="pill"><span>Frugt</span><b id="score">0/40</b></div>
-      <div class="pill"><span>Nærmeste</span><i id="arrow">➤</i><b id="dist" class="small">–</b></div>
+      <div class="pill"><span id="near-lbl">Nærmeste</span><i id="arrow">➤</i><b id="dist" class="small">–</b></div>
       <div class="pill"><b id="clock" class="small">🕒 10:00</b></div>
       <div class="pill"><b id="weather" class="small">☀ Sol 24°</b></div>
       <div class="pill"><b id="money" class="small">40 kr</b></div>
@@ -26,6 +26,10 @@
       <div class="jp-bar"><i id="jp-xp"></i></div>
       <div class="jp-next" id="jp-next"></div>
       <div class="jp-state" id="jp-state"></div>
+    </div>
+    <div id="map" role="dialog" aria-label="Kort over byen">
+      <div class="cat-head"><b>🗺 Kort over FruitArea</b><button id="map-close" type="button" aria-label="Luk">✕</button></div>
+      <div class="map-body"><canvas id="map-cv" width="760" height="560"></canvas><div id="map-list"></div></div>
     </div>
     <div id="catalog" role="dialog" aria-label="Møbelkatalog">
       <div class="cat-head"><b>🛋 Boble Bolig · møbler</b><span id="cat-money"></span><button id="cat-close" type="button" aria-label="Luk">✕</button></div>
@@ -49,7 +53,7 @@
       </div>
     </div>
     <div id="touch">
-      <button data-k="left">◀</button><button data-k="fwd">▲</button><button data-k="back">▼</button><button data-k="right">▶</button><button data-k="use" class="use">E</button><button data-k="job" class="use">F</button><button data-k="build" class="use">B</button><button data-k="turn" class="use">R</button><button data-k="phone" class="use">📱</button><button data-k="jump" class="jump">Hop</button>
+      <button data-k="left">◀</button><button data-k="fwd">▲</button><button data-k="back">▼</button><button data-k="right">▶</button><button data-k="use" class="use">E</button><button data-k="job" class="use">F</button><button data-k="build" class="use">B</button><button data-k="turn" class="use">R</button><button data-k="phone" class="use">📱</button><button data-k="map" class="use">🗺</button><button data-k="jump" class="jump">Hop</button>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>
