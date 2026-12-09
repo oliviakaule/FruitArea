@@ -155,8 +155,8 @@ function treeVariant() {
     trunkParts.push(br);
   }
   const crownParts = [];
-  for (let k = 0; k < 28; k++) {
-    const g = new THREE.IcosahedronGeometry(rand(0.4, 0.7), 3);
+  for (let k = 0; k < 18; k++) {
+    const g = new THREE.IcosahedronGeometry(rand(0.45, 0.75), 1);
     const a = Math.random() * Math.PI * 2, d = rand(0, 1.4);
     g.translate(Math.cos(a) * d, 3 + rand(-0.5, 1.3) - d * 0.3, Math.sin(a) * d);
     const col = pick(greens), arr = new Float32Array(g.attributes.position.count * 3);
@@ -198,7 +198,7 @@ function daisyGeometry() {
 export function addFlowers(scene, spots) {
   const dand = spots.filter((_, i) => i % 3 === 0), dais = spots.filter((_, i) => i % 3 === 1);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
-  const puff = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.14, 2),
+  const puff = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.14, 1),
     new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, sheen: 1, sheenColor: new THREE.Color(0xffffff), transparent: true, opacity: 0.92 }), dand.length);
   const stem = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.015, 0.025, 1, 5), new THREE.MeshStandardMaterial({ color: 0x5cbf3a }), dand.length);
   dand.forEach(([x, y, z], i) => {
@@ -214,7 +214,7 @@ export function addFlowers(scene, spots) {
     m.compose(p.set(x, y + h, z), q, s.setScalar(rand(0.9, 1.4))); petals.setMatrixAt(i, m);
     m.compose(p.set(x, y + h + 0.02, z), q, s.set(1, 0.6, 1)); centers.setMatrixAt(i, m);
   });
-  const bladeCount = spots.length * 3;
+  const bladeCount = spots.length * 2;
   const blade = new THREE.InstancedMesh(new THREE.ConeGeometry(0.05, 0.6, 3), new THREE.MeshStandardMaterial({ roughness: 0.6 }), bladeCount);
   const col = new THREE.Color();
   for (let i = 0; i < bladeCount; i++) {
@@ -225,6 +225,7 @@ export function addFlowers(scene, spots) {
     blade.setMatrixAt(i, m);
     blade.setColorAt(i, col.setHSL(rand(0.25, 0.33), rand(0.7, 0.9), rand(0.22, 0.38)));
   }
+  blade.userData.lowHide = true;
   scene.add(puff, stem, petals, centers, blade);
 }
 
@@ -294,7 +295,7 @@ export function addCloudsAndPlane(scene) {
     const a = rand(0, Math.PI * 2), r = rand(170, 260);
     s.position.set(Math.cos(a) * r, rand(60, 130), Math.sin(a) * r);
     const sc = rand(50, 90); s.scale.set(sc, sc / 2, 1);
-    scene.add(s); clouds.push(s);
+    s.userData.dyn = true; scene.add(s); clouds.push(s);
   }
   const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.2, clearcoat: 1 });
   const plane = new THREE.Group();
@@ -309,6 +310,7 @@ export function addCloudsAndPlane(scene) {
   const trail = new THREE.Mesh(new THREE.PlaneGeometry(60, 0.8), new THREE.MeshBasicMaterial({ map: trailTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   trail.position.x = -32;
   plane.add(trail);
+  plane.userData.dyn = true;
   scene.add(plane);
   return (dt, t) => {
     clouds.forEach((c) => c.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP, dt * 0.004));

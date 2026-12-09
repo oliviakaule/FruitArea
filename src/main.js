@@ -8,12 +8,13 @@ import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from '.
 import { addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
 import { makeFigure, animateFigure } from './character.js';
 import { addNPCs } from './npc.js';
+import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
 import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal } from './city.js';
 import { WORLD, WATER_Y, CITY, buildTerrain, groundAt, randomLandSpot } from './terrain.js';
 
 const FRUIT_COUNT = 40;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.8;
@@ -38,8 +39,9 @@ scene.add(new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.Shader
 scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x4cb830, 0.7));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, far: 160 });
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 140 });
+renderer.shadowMap.autoUpdate = false;
 scene.add(sun, sun.target);
 
 // Landskab, by og natur
@@ -48,17 +50,19 @@ buildTerrain(scene, waterFx.mat);
 const updateCity = buildCity(scene);
 addFarSkyline(scene);
 const spots = (n, minR, maxR) => Array.from({ length: n }, () => randomLandSpot(minR, maxR));
-addTrees(scene, spots(260, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
-addFlowers(scene, [...spots(5000, 0, 235), ...spots(1500, 0, 40)]);
+addTrees(scene, spots(190, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
+addFlowers(scene, [...spots(3600, 0, 235), ...spots(900, 20, 90)]);
 addRestingBubbles(scene, spots(30, 10, 200));
 const leafSpots = spots(10, 15, 120).map(([x, y, z]) => ({ x, y, z, r: 1.5 }));
 const updaters = [addGlobe(scene), addLeaves(scene, leafSpots), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
+cheapenMaterials(scene);
+freezeStatic(scene);
 
 // Bobler i luften
-const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.95, thickness: 0.2, roughness: 0,
+const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, opacity: 0.28, roughness: 0, depthWrite: false,
   clearcoat: 1, iridescence: 1, iridescenceIOR: 1.3, transparent: true });
-const bubbles = Array.from({ length: 70 }, () => {
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.3 + Math.random() * 0.8, 24, 12), bubbleMat);
+const bubbles = Array.from({ length: 45 }, () => {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.3 + Math.random() * 0.8, 16, 10), bubbleMat);
   b.position.set((Math.random() - 0.5) * 300, Math.random() * 25, (Math.random() - 0.5) * 300);
   b.userData.v = 0.4 + Math.random() * 0.8;
   scene.add(b);
@@ -233,15 +237,40 @@ renderer.setAnimationLoop(() => {
   camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
   sun.position.set(player.position.x + 30, player.position.y + 60, player.position.z + 15);
   sun.target.position.copy(player.position);
+  frame++;
+  renderer.shadowMap.needsUpdate = frame < 3 || frame % (quality === 'high' ? 2 : 3) === 0;
+  bloomPass.enabled = quality === 'high';
   composer.render();
+  // automatisk: skift til lav grafik hvis det kører langsomt
+  if (playing && autoCheck) {
+    if (!fpsT) fpsT = performance.now();
+    fpsN++;
+    if (performance.now() - fpsT > 4000) { fpsT = (performance.now() - fpsT) / 1000; if (fpsN / fpsT < 32 && quality === 'high') setQuality('low', true); autoCheck = false; }
+  }
 });
 
 player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z);
 camera.position.set(START.x, player.position.y + 5, START.z + 12);
-const composer = new EffectComposer(renderer);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.5, 0.92));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.22, 0.5, 0.92);
+composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+let frame = 0, fpsT = 0, fpsN = 0, quality = loadQuality() || 'high', autoCheck = !loadQuality();
+function setQuality(q, auto) {
+  quality = q;
+  renderer.setPixelRatio(q === 'high' ? Math.min(window.devicePixelRatio, 1.5) : 0.75);
+  sun.castShadow = q === 'high';
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  scene.traverse((o) => { if (o.userData.lowHide) o.visible = q === 'high'; });
+  renderer.shadowMap.needsUpdate = true;
+  $('quality').textContent = q === 'high' ? 'Grafik: høj' : 'Grafik: lav';
+  if (!auto) saveQuality(q);
+}
+$('quality').addEventListener('click', () => { autoCheck = false; setQuality(quality === 'high' ? 'low' : 'high'); });
+setQuality(quality, true);
 addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;

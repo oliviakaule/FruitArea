@@ -86,13 +86,14 @@ function drawAd(g, w, h, [title, sub, c1, c2], phase) {
   g.shadowBlur = 0;
 }
 const screens = [];
+const _sp = new THREE.Vector3();
 function makeScreen(wid, hei, start = 0) {
   const c = document.createElement('canvas'); c.width = 640; c.height = Math.round(640 * hei / wid);
   const g = c.getContext('2d'); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wid, hei), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.2 }));
   const frame = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.4, hei + 0.4, 0.25), M.white); frame.position.z = -0.14;
   const grp = new THREE.Group(); grp.add(frame, mesh);
-  screens.push({ draw: (time) => { drawAd(g, c.width, c.height, ADS[(start + Math.floor(time / 6)) % ADS.length], time); t.needsUpdate = true; } });
+  screens.push({ obj: mesh, draw: (time) => { drawAd(g, c.width, c.height, ADS[(start + Math.floor(time / 6)) % ADS.length], time); t.needsUpdate = true; } });
   return grp;
 }
 
@@ -206,7 +207,7 @@ function plantPot(scene, u, v, s = 1, collide = true) {
   box(scene, M.white, x, Y + 0.45 * s, z, 1.8 * s, 0.9 * s, 1.8 * s);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.14 * s, 2.4 * s), M.trunk); trunk.position.set(x, Y + 2 * s, z); scene.add(trunk);
   const crown = new THREE.Group();
-  for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.45, 0.7) * s, 3), M.leaf); b.position.set(rand(-0.6, 0.6) * s, rand(-0.3, 0.6) * s, rand(-0.6, 0.6) * s); b.castShadow = true; crown.add(b); }
+  for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.45, 0.7) * s, 1), M.leaf); b.position.set(rand(-0.6, 0.6) * s, rand(-0.3, 0.6) * s, rand(-0.6, 0.6) * s); crown.add(b); }
   crown.position.set(x, Y + 3.5 * s, z); scene.add(crown);
   if (collide) circCol(x, z, 1.1 * s);
 }
@@ -349,7 +350,7 @@ function tower(scene, u, v, w, d, h, { round = false, garden = true, lime = true
   if (garden && !round) { // grøn tagterrasse
     box(scene, M.grass, x, Y + h + 0.8, z, w - 1, 0.4, d - 1, false);
     for (let k = 0; k < 5; k++) {
-      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.8, 1.4), 2), M.leaf);
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.8, 1.4), 1), M.leaf);
       b.position.set(x + rand(-w / 2 + 1.5, w / 2 - 1.5), Y + h + 1.6, z + rand(-d / 2 + 1.5, d / 2 - 1.5)); scene.add(b);
     }
   } else if (round) {
@@ -431,7 +432,7 @@ function buildBlocks(scene) {
     // akvarie-globus med fisk
     const [ax, az] = W(-6, -46);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.2, 32), M.white); ped.position.set(ax, Y + 0.6, az);
-    const aq = new THREE.Mesh(new THREE.SphereGeometry(2.4, 48, 32), new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, transmission: 1, thickness: 0.5, roughness: 0, clearcoat: 1, transparent: true }));
+    const aq = new THREE.Mesh(new THREE.SphereGeometry(2.4, 32, 20), new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, transmission: 1, thickness: 0.5, roughness: 0, clearcoat: 1, transparent: true }));
     aq.position.set(ax, Y + 3.5, az);
     const waterIn = new THREE.Mesh(new THREE.SphereGeometry(2.25, 32, 24), new THREE.MeshPhysicalMaterial({ color: 0x40b8ff, transparent: true, opacity: 0.35, roughness: 0 })); waterIn.position.copy(aq.position);
     scene.add(ped, aq, waterIn); circCol(ax, az, 2.2);
@@ -441,7 +442,7 @@ function buildBlocks(scene) {
       const fb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), new THREE.MeshStandardMaterial({ color: pick(fishCols), emissive: 0x332200, roughness: 0.3 }));
       fb.scale.set(1, 0.7, 1.8);
       const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.25, 4), fb.material); tail.rotation.x = Math.PI / 2; tail.position.z = -0.38;
-      fish.add(fb, tail); scene.add(fish);
+      fish.add(fb, tail); fish.userData.dyn = true; scene.add(fish);
       fishes.push({ fish, c: aq.position.clone(), r: rand(0.6, 1.7), y: rand(-1.2, 1.2), sp: rand(0.4, 1) * (Math.random() < 0.5 ? 1 : -1), ph: rand(0, 6) });
     }
     [0, 2, 4].forEach((a) => poi('look', 'akvariet', -6 + Math.sin(a) * 3.6, -46 + Math.cos(a) * 3.6, a + Math.PI, { building: 'mall' }));
@@ -597,7 +598,7 @@ function monorail(scene) {
     const win = new THREE.Mesh(new THREE.CapsuleGeometry(1.42, 5.4, 6, 20), new THREE.MeshPhysicalMaterial({ color: 0x5fb8f5, roughness: 0, metalness: 0.5, clearcoat: 1 }));
     win.rotation.x = Math.PI / 2; win.scale.set(1.01, 1.01, 0.35); win.position.y = 0.45;
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.2, 8.4), M.lime); stripe.position.y = -0.45;
-    g.add(b, win, stripe); scene.add(g); return { g, off: i * 9.2 };
+    g.add(b, win, stripe); g.userData.dyn = true; scene.add(g); return { g, off: i * 9.2 };
   });
   const per = R * 8;
   return (t) => {
@@ -623,9 +624,10 @@ export function buildCity(scene) {
   const cars = [];
   LINES.forEach((L, li) => [1, -1].forEach((dir) => ['x', 'z'].forEach((axis) => {
     if ((li + (axis === 'x' ? 1 : 0)) % 2 && dir < 0) return;
-    const car = makeCar(pick(CAR_COLORS)); scene.add(car);
+    const car = makeCar(pick(CAR_COLORS)); car.userData.dyn = true; scene.add(car);
     cars.push({ car, axis, L, dir, s: rand(-CITY.half, CITY.half), speed: rand(8, 12), lane: L + dir * 1.9 * (axis === 'z' ? -1 : 1) });
   })));
+  screens.forEach((s) => s.draw(Math.random() * 30));
   let adClock = 0;
   const update = (dt, t, player) => {
     for (const c of cars) {
@@ -643,7 +645,7 @@ export function buildCity(scene) {
     }
     train(t);
     fishes.forEach((f) => { const a = t * f.sp + f.ph; f.fish.position.set(f.c.x + Math.cos(a) * f.r, f.c.y + f.y + Math.sin(t + f.ph) * 0.2, f.c.z + Math.sin(a) * f.r); f.fish.rotation.y = -a + (f.sp > 0 ? 0 : Math.PI); });
-    adClock += dt; if (adClock > 0.12) { adClock = 0; screens.forEach((s) => s.draw(t)); }
+    adClock += dt; if (adClock > 0.25) { adClock = 0; let n = 0; for (const s of screens) { s.obj.getWorldPosition(_sp); if (_sp.distanceToSquared(player.position) < 3600 && n < 6) { s.draw(t); n++; } } }
   };
   return update;
 }

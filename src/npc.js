@@ -165,6 +165,8 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount }) {
       // skub spilleren blidt væk
       if (dPlayer < 1.2 && dPlayer > 0.001) { const k = (1.2 - dPlayer) / dPlayer; player.position.x += (player.position.x - p.x) * k; player.position.z += (player.position.z - p.z) * k; }
       p.y = floorAt(p.x, p.z);
+      n.root.visible = dPlayer < 95;
+      if (!n.root.visible) continue;
       // positurer
       const tt = t + n.phase;
       animateFigure(n.fig, tt, moving ? (n.act === 'jog' ? 6 : n.speed) : 0);

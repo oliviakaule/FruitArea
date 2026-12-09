@@ -93,6 +93,7 @@ export function addGlobe(scene) {
     color: 0xffffff, transmission: 1, thickness: 0.5, roughness: 0, clearcoat: 1, iridescence: 0.6, transparent: true, opacity: 0.9 }));
   group.add(earth, shell);
   group.position.set(-60, 42, 30);
+  group.userData.dyn = true;
   scene.add(group);
   return (dt) => { earth.rotation.y += dt * 0.08; group.position.y = 42 + Math.sin(performance.now() / 2000) * 0.8; };
 }
@@ -154,7 +155,7 @@ export function addLeaves(scene, islands) {
   const floaters = Array.from({ length: 10 }, () => {
     const l = new THREE.Mesh(leafGeometry(rand(1, 2)), mat);
     l.position.set(rand(-40, 40), rand(4, 18), rand(-40, 40));
-    l.userData.spin = rand(0.2, 0.6);
+    l.userData.spin = rand(0.2, 0.6); l.userData.dyn = true;
     scene.add(l);
     return l;
   });
@@ -177,7 +178,7 @@ export function addDroplets(scene) {
     const d = new THREE.Mesh(geo, mat);
     d.scale.setScalar(rand(0.8, 2));
     d.position.set(rand(-35, 35), rand(3, 16), rand(-35, 35));
-    d.userData.base = d.position.y;
+    d.userData.base = d.position.y; d.userData.dyn = true;
     scene.add(d);
     return d;
   });

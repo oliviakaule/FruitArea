@@ -19,6 +19,7 @@ Tip: Tilføj `#mall`, `#cafe` eller `#kontor` til adressen for at starte inde i 
 - Hop: mellemrum
 - Kamera: træk med musen, zoom med musehjulet
 - På telefon/tablet: knapperne nederst på skærmen
+- Grafik: knappen øverst til højre skifter mellem høj og lav grafik. Spillet skifter selv til lav, hvis det kører langsomt.
 
 ## Kom i gang
 
