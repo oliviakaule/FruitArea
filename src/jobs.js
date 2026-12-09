@@ -20,20 +20,27 @@ const MALL_TITLES = { Isbaren: 'Is-sælger', 'Bobleriet Café': 'Barista', 'Juic
 
 export function buildWorkplaces() {
   const list = [];
-  const serveFrom = (id, title, place, x, z, face, y, base, chance) => {
+  const serveFrom = (id, title, place, x, z, face, y, base, chance, menu = [['en pakke', 'box']], tables = null) => {
     const f = [Math.sin(face), Math.cos(face)], s = [Math.cos(face), -Math.sin(face)];
-    list.push({ id, title, place, kind: 'serve', base, chance, y,
+    const ask = [x + f[0] * 2.6, z + f[1] * 2.6];
+    const seats = tables ? pois.filter((q) => q.seat && q.group === tables && Math.hypot(q.x - ask[0], q.z - ask[1]) < 16) : [];
+    list.push({ id, title, place, kind: 'serve', base, chance, y, f, menu, seats,
       ask: [x + f[0] * 2.6, z + f[1] * 2.6], work: { x: x + s[0] * 1.2, z: z + s[1] * 1.2, face } });
   };
   for (const p of pois) {
     if (p.type !== 'staff') continue;
-    if (p.place === 'caféen') serveFrom('cafe', 'Barista', 'Café Dråben', p.x, p.z, p.face, CITY.y, 1.0, 75);
-    else if (KIOSK_TITLES[p.place]) serveFrom(`kiosk-${p.place}`, KIOSK_TITLES[p.place], p.place, p.x, p.z, p.face, CITY.y, 1.0, 65);
-    else if (p.building === 'himmel' || p.building === 'have') serveFrom(`lobby-${p.building}`, 'Concierge', p.place, p.x, p.z, p.face, CITY.y, 1.3, 60);
+    if (p.place === 'caféen') serveFrom('cafe', 'Barista', 'Café Dråben', p.x, p.z, p.face, CITY.y, 1.0, 75, [['en kakao', 'cup'], ['en jordbærmuffin', 'food'], ['en kiwi-te', 'cup'], ['en kanelsnegl', 'food']], 'cafe');
+    else if (KIOSK_TITLES[p.place]) {
+      const c = pois.find((q) => q.place === p.place && q.counter)?.counter;
+      serveFrom(`kiosk-${p.place}`, KIOSK_TITLES[p.place], p.place, p.x, p.z, p.face, CITY.y, 1.0, 65, [[c?.what || 'en sandwich', c?.item || 'food']], 'gade');
+    } else if (['himmel', 'have', 'sol', 'sky'].includes(p.building)) serveFrom(`lobby-${p.building}`, 'Concierge', p.place, p.x, p.z, p.face, CITY.y, 1.3, 60, [['en ekstra nøgle', 'box'], ['en pakke fra posten', 'box'], ['et kort over byen', 'box']]);
   }
   for (const c of shopCounters) {
     const [sx, sz] = c.staff;
-    serveFrom(`mall-${c.name}`, MALL_TITLES[c.name] || 'Ekspedient', `${c.name} i Boblemallen`, sx, sz, c.face, c.y, c.y > CITY.y + 1 ? 1.3 : 1.2, 65);
+    const menu = c.items.filter((it) => !it[2]?.catalog && !it[2]?.color).map(([what, , ex]) => [what, ex?.item || 'box']);
+    const food = menu.some((m) => m[1] !== 'box');
+    serveFrom(`mall-${c.name}`, MALL_TITLES[c.name] || 'Ekspedient', `${c.name} i Boblemallen`, sx, sz, c.face, c.y, c.y > CITY.y + 1 ? 1.3 : 1.2, 65,
+      menu.length ? menu : c.name === 'Boble Mode' ? [['en lyserød dragt', 'box'], ['en grøn dragt', 'box']] : [['en boblelampe', 'box'], ['en blød pude', 'box']], food && c.y < CITY.y + 1 ? 'mall' : null);
   }
   const rec = pois.find((p) => p.place === 'receptionen' && p.type === 'shop');
   if (rec) list.push({ id: 'office', title: 'Kontorassistent', place: 'Lysets Hus', kind: 'desk', base: 1.6, chance: 80, need: 3, y: CITY.y, ask: [rec.x, rec.z] });

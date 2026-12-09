@@ -20,6 +20,12 @@ Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kom
 
 **Job og penge:** gå rundt i byen og spørg om job med **F**: på caféen, i Madgadens boder, i mallens butikker, i tårnenes lobby, hos parkens gartnere, som pizzabud eller på kontoret (der skal du først have niveau 3 et andet sted). Nogle steder siger nej, men spørg igen i morgen. Når du arbejder, viser panelet i højre side din løn pr. sekund, hvor længe du har arbejdet, hvad du har tjent og dit niveau. Jo mere du arbejder, jo højere niveau, og jo højere løn.
 
+**På arbejde:** når du har startet vagten bag disken, stiller kunderne sig i kø. Tag imod ordren, lav den og giv kunden den. På caféen, i Madgaden og i food courten sætter nogle kunder sig ved et bord, så du skal gå hen og tage imod bestillingen og komme med maden. Hurtig betjening giver drikkepenge, men venter kunderne for længe, går de.
+
+**Din Boblefon (P):** køb flere lejligheder (Havehuset, Solhuset og Skyhuset på 41. sal) og vælg, hvor du vil bo, skriv til dine venner, hold fest i din lejlighed med diskokugle og dansende gæster, og del opslag og giv likes på BobleGram.
+
+**Hjemme:** sæt dig i sofaen foran fladskærmen for at se tv (R skifter kanal). Når du sover, bliver det morgen igen. Om natten går de fleste hjem, skyggerne er bløde, og det regner ikke indenfor.
+
 **Indret din lejlighed:** tryk **B** i din lejlighed for at åbne møbelkataloget (eller køb møbler i Boble Bolig i mallen, så bliver de bragt hjem). Stil møblerne hvor du vil, drej dem med **R**, og flyt dem igen senere. Du kan sidde i sofaer og stole og sove i sengen.
 
 Brug pengene på mad, tøj (Boble Mode giver dig en ny farve) og ting i mallen, møbler, eller byg dit **drømmehus** på byggegrunden ved vejen til stranden i tre trin. Penge, job, møbler og byggeri bliver gemt i browseren.
@@ -36,6 +42,7 @@ Tip: Tilføj `#pladsen`, `#mall`, `#cafe`, `#kontor`, `#boblehusene` eller `#str
 - Gør ting (hop på bus/tog, sæt dig, køb, spis, elevator, start vagten): E
 - Spørg om job / stop vagten: F
 - Indret lejligheden (møbelkatalog): B
+- Telefon: P
 - Drej møbel / flyt møbel / se en anden vare: R · læg møbel på lager: Q
 - Kamera: træk med musen, zoom med musehjulet
 - På telefon/tablet: knapperne nederst på skærmen

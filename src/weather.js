@@ -58,7 +58,8 @@ export function addWeather(scene, { sky, sun, hemi, renderer }) {
     label();
   }
   setState('sol');
-  return {
+  const fx = {
+    indoor: false,
     set: (st) => setState(st),
     setHour: (h) => { if (h < weather.hour) weather.dayCount = (weather.dayCount || 1) + 1; weather.hour = h; },
     update(dt, t, camera) {
@@ -86,14 +87,16 @@ export function addWeather(scene, { sky, sun, hemi, renderer }) {
       scene.fog.color.copy(C.fog).lerp(C.fogR, k).lerp(C.fogN, 1 - df);
       sun.intensity = sun0 * (1 - 0.6 * k) * df + 0.3 * (1 - df);
       sun.color.copy(C.white).lerp(C.sunD, dk * 0.6).lerp(C.moon, 1 - df);
-      hemi.intensity = hemi0 * (1 - 0.15 * k) * (0.3 + 0.7 * df);
-      scene.environmentIntensity = 0.3 + 0.7 * df;
+      hemi.intensity = hemi0 * (1 - 0.15 * k) * (0.45 + 0.55 * df);
+      scene.environmentIntensity = 0.45 + 0.55 * df;
+      sun.shadow.intensity = 0.15 + 0.85 * df * (1 - 0.5 * k);   // bløde, lyse skygger om natten (ikke kulsorte)
       renderer.toneMappingExposure = exp0 * (1 - 0.12 * k) * (0.75 + 0.25 * df);
       starMat.opacity = (1 - df) * (1 - k) * 0.9; stars.visible = starMat.opacity > 0.02; stars.position.copy(camera.position);
       for (const g of glowMats) g.mat.emissiveIntensity = g.day + (g.night - g.day) * (1 - df);
       mat.uniforms.t.value = t; mat.uniforms.a.value = weather.rain; mat.uniforms.c.value.copy(camera.position);
-      rain.visible = weather.rain > 0.01;
+      rain.visible = weather.rain > 0.01 && !fx.indoor;   // det regner ikke indenfor
       if (Math.floor(t) !== Math.floor(t - dt)) label();
     },
   };
+  return fx;
 }

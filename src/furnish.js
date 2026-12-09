@@ -1,6 +1,6 @@
 // Indret din lejlighed: køb møbler i kataloget, stil dem hvor du vil, drej dem og flyt dem igen.
 import * as THREE from 'three';
-import { colliders, markCollidersDirty, playerHome } from './city.js';
+import { colliders, markCollidersDirty, playerHome, homeFlats } from './city.js';
 
 export const CATALOG = [
   { id: 'sofa', name: 'Blå boblesofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
@@ -79,14 +79,14 @@ function buildMesh(id) {
 
 const half = (item, rot) => (Math.abs(Math.sin(rot)) > 0.5 ? [item.d / 2, item.w / 2] : [item.w / 2, item.d / 2]);
 
-export function createFurnisher(scene) {
-  const flat = playerHome.flat, Y = flat.floorY;
+function createFurnisher(scene, flat) {
+  const Y = flat.floorY;
   const placed = [];   // { id, dx, dz, rot, obj, col, seats, bed }
   let ghost = null;    // { id, obj, rot, from }
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x9be83a, transparent: true, opacity: 0.45, depthWrite: false }));
   pad.rotation.x = -Math.PI / 2; pad.visible = false; pad.userData.dyn = true; scene.add(pad);
   // ting i lejligheden der ikke kan flyttes: køkken, køleskab og pladsen foran elevatoren
-  const fixed = colliders.filter((c) => c.type === 'box' && c.y0 === Y - 1.5 && c.maxX - c.minX > 0.4 && c.maxZ - c.minZ > 0.4);
+  const R0 = flat.rect, fixed = colliders.filter((c) => c.type === 'box' && c.y0 === Y - 1.5 && c.maxX - c.minX > 0.4 && c.maxZ - c.minZ > 0.4 && c.minX >= R0.minX - 1 && c.maxX <= R0.maxX + 1 && c.minZ >= R0.minZ - 1 && c.maxZ <= R0.maxZ + 1);
   const elev = flat.elev;
   function rectOf(id, x, z, rot) { const [hx, hz] = half(byId[id], rot); return { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz }; }
   const overlap = (a, b) => a.minX < b.maxX - 0.05 && a.maxX > b.minX + 0.05 && a.minZ < b.maxZ - 0.05 && a.maxZ > b.minZ + 0.05;
@@ -124,12 +124,13 @@ export function createFurnisher(scene) {
   function defaults() {
     const { back, side, hd, hw } = flat, L = (f, s2) => [back[0] * f + side[0] * s2, back[1] * f + side[1] * s2];
     const toBack = Math.atan2(back[0], back[1]), toFront = Math.atan2(-back[0], -back[1]);
-    return [['rug', -3.6, -3.4, 0], ['tv', -hd + 0.5, -3.4, toBack], ['sofa', -1.2, -3.4, toFront], ['table', -3.6, -3.4, 0],
-      ['bed', hd - 1.6, -hw + 2, toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['plant', 2, -hw + 0.8, 0], ['lamp', -hd + 0.7, -0.8, 0]]
+    const sc = Math.min(-1.9, -hw * 0.45), big = hw > 6;
+    return [['rug', -hd + 3.1, sc, 0], ['tv', -hd + 0.5, sc, toBack], ['sofa', -hd + 5.5, sc, toFront], ['table', -hd + 3.1, sc, 0],
+      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.3), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ...(big ? [['plant', 2, -hw + 0.8, 0]] : [])]
       .map(([id, f, s2, rot]) => { const [dx, dz] = L(f, s2); return { id, dx, dz, rot }; });
   }
   return {
-    placed,
+    flat, placed,
     load(list) { (list || defaults()).forEach((p) => spawn(p.id, p.dx, p.dz, p.rot || 0)); },
     serialize: () => placed.map(({ id, dx, dz, rot }) => ({ id, dx: +dx.toFixed(2), dz: +dz.toFixed(2), rot: +rot.toFixed(3) })),
     inFlat: (p) => p.x > flat.rect.minX && p.x < flat.rect.maxX && p.z > flat.rect.minZ && p.z < flat.rect.maxZ && Math.abs(p.y - 0.7 - Y) < 1.5,
@@ -157,3 +158,27 @@ export function createFurnisher(scene) {
     cancel() { if (!ghost) return null; const id = ghost.id; scene.remove(ghost.obj); ghost = null; pad.visible = false; return id; },
   };
 }
+
+// Alle dine lejligheder: møblerne styres i den lejlighed, du står i
+export function createFurnishers(scene, owns) {
+  const list = homeFlats.map((f) => createFurnisher(scene, f));
+  const here = (p) => list.find((f) => owns(f.flat.id) && f.inFlat(p));
+  let active = null;   // den der har et møbel i luften
+  return {
+    list,
+    load(by) { list.forEach((f) => f.load(by?.[f.flat.id])); },
+    serialize: () => Object.fromEntries(list.map((f) => [f.flat.id, f.serialize()])),
+    inFlat: (p) => !!here(p),
+    flatAt: (p) => here(p)?.flat || null,
+    placing: () => active?.placing() || null,
+    nearest: (p) => here(p)?.nearest(p) || null,
+    pickUp(e, p) { const f = here(p); if (f) { f.pickUp(e); active = f; } },
+    start(id, p) { const f = here(p); if (f) { f.start(id); active = f; } },
+    rotate: () => active?.rotate(),
+    update: (player) => active?.update(player),
+    confirm() { const ok = active?.confirm(); if (ok) active = null; return ok; },
+    cancel() { const id = active?.cancel(); active = null; return id; },
+    tvs: () => list.flatMap((f) => f.placed.filter((e) => e.id === 'tv').map((e) => ({ x: e.obj.position.x, z: e.obj.position.z, y: f.flat.floorY, face: e.rot }))),
+  };
+}
+export { SCREEN };

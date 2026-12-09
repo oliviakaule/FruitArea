@@ -184,6 +184,7 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
       n.act = 'gardenWalk'; n.carry = 'can'; n.face = Math.atan2(-Math.cos(a), -Math.sin(a));
       planTo(n, bx + Math.cos(a) * 2.3, bz + Math.sin(a) * 2.3, null); n.phoneWalk = false; n.line = pick(TALK.garden); return;
     }
+    if (n.zone === 'meadow' && weather.night > 0.6 && Math.random() < 0.8) { n.act = 'away'; n.state = 'away'; n.timer = rand(80, 160); n.root.visible = false; return; }
     if (n.zone === 'meadow') {
       if (Math.random() < 0.3) { doHere(n, 'picnic', rand(8, 20), pick(TALK.picnic), rand(0, 6)); return; }
       if (Math.random() < 0.2) { doHere(n, 'phone', rand(5, 10), pick(TALK.phone)); return; }
@@ -194,10 +195,12 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
     }
     let W = n.zone === 'beach' ? BEACH_W : CITY_W;
     if (weather.rain > 0.5 && n.zone === 'city') W = Object.fromEntries(Object.entries(CITY_W).map(([k, v]) => [k, v * (RAIN_W[k] ?? 1)]));
-    if (weather.night > 0.6 && n.zone === 'city') W = { ...W, home: W.home * 4, work: 0.2, jog: 0, shop: W.shop * 0.4 };
+    const night = weather.night > 0.6;
+    if (night && n.zone === 'city') W = { home: 14, visit: 0.4, eat: 0.4, phone: 0.3, meet: 0.3, sit: 0.2 };
+    if (night && n.zone === 'beach' && Math.random() < 0.8) { n.act = 'away'; n.state = 'away'; n.timer = rand(80, 160); n.root.visible = false; return; }
     const type = weighted(W);
     if (type === 'visit') { goAway(n, pick(places.filter((pl) => pl.kind === 'visit')), rand(15, 40)); return; }
-    if (type === 'home' && n.homeAt && n.homeAt !== 'apt') { goAway(n, n.homeAt, rand(20, 50)); return; }
+    if (type === 'home' && n.homeAt && n.homeAt !== 'apt') { goAway(n, n.homeAt, night ? rand(90, 180) : rand(20, 50)); if (night) n.line = pick(TALK.night); return; }
     if (type === 'meet' && meet(n)) return;
     if (type === 'eat' && eat(n)) return;
     if (type === 'phone' || type === 'meet' || type === 'eat') {
@@ -245,7 +248,7 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
   }
   const swimmingAt = (p) => groundAt(p.x, p.z) < WATER_Y - 0.9;
   const tmp = new THREE.Vector3();
-  return (dt, t, player) => {
+  const update = (dt, t, player) => {
     let talker = null, td = 4.5;
     for (const n of npcs) {
       const p = n.root.position;
@@ -345,4 +348,7 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
     }
     bubble.classList.remove('show');
   };
+  // når du har sovet: alle kommer ud igen om morgenen
+  update.morning = () => npcs.forEach((n) => { if (n.state === 'away') n.timer = Math.min(n.timer, rand(0, 6)); });
+  return update;
 }

@@ -536,7 +536,7 @@ function parkGarden(scene) {
 
 // ---------- Lejlighedstårn med lobby, reception og elevatorer ----------
 export const elevators = [];   // { name, lobby:[x,z], flat:[x,z], floorY } til spilleren
-function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat }) {
+function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0 }) {
   const LH = 6;
   const b = hollow(scene, { id, name, u, v, w, d, h: LH, door, doorW: 4 });
   const [cx, cz] = W(u, v), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[door];
@@ -591,14 +591,15 @@ function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat }) {
   A.box(M.white, u, top + 0.3, v, w, 0.6, d); A.box(M.grass, u, top + 0.7, v, w - 2, 0.2, d - 2);
   for (let k = 0; k < 6; k++) A.ball(M.leaf, u + rand(-bw / 2 + 1, bw / 2 - 1), top + 1.3, v + rand(-bd / 2 + 1, bd / 2 - 1), rand(0.6, 1.1));
   const shell = [body, ...A.flush(scene)];
-  if (flat !== undefined) flatInside(scene, { u, v, bw, bd, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: elevFront, floorNo: flat + 1, shell, fh, base });
+  if (flat !== undefined) flatInside(scene, { id, u, v, bw, bd, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: elevFront, floorNo: flat + 1, shell, fh, base, price });
   return b;
 }
 // Din lejlighed oppe i tårnet: hele etagen, med glas hele vejen rundt og udsigt over byen
-function flatInside(scene, { u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo, shell, fh, base }) {
+export const homeFlats = [];   // lejligheder du kan eje: { id, name, floorNo, price, cx, cz, rect, floorY, back, side, hw, hd, elev }
+function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo, shell, fh, base, price }) {
   const [cx, cz] = W(u, v), hw = bw / 2 - 0.3, hd = bd / 2 - 0.3;
   const rect = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
-  buildings.push({ id: 'flat', name: 'Din lejlighed', rect, ceil: floorY + fh0 - 0.3, floorY });
+  buildings.push({ id: `flat-${id}`, name: `Lejligheden i ${name}`, rect, ceil: floorY + fh0 - 0.3, floorY });
   upperFloors.push({ rect, y: floorY });
   colY = [floorY - 1.5, floorY + 5];
   [[cx, rect.minZ, hw, 0.1], [cx, rect.maxZ, hw, 0.1], [rect.minX, cz, 0.1, hd], [rect.maxX, cz, 0.1, hd]].forEach(([x, z, a, b2]) => colliders.push({ type: 'box', minX: x - a, maxX: x + a, minZ: z - b2, maxZ: z + b2, y0: floorY - 1.5, y1: floorY + 5 }));
@@ -614,13 +615,14 @@ function flatInside(scene, { u, v, bw, bd, floorY, name, back, side, lobbyElev, 
   const [eu, ev] = L(hd - 0.2, 0); B.box(steel, eu, Yo + 1.4, ev, Math.abs(back[0]) ? 0.2 : 1.6, 2.8, Math.abs(back[0]) ? 1.6 : 0.2);
   B.box(M.lime, eu, Yo + 2.95, ev, Math.abs(back[0]) ? 0.25 : 2, 0.15, Math.abs(back[0]) ? 2 : 0.25);
   const flatElev = W(...L(hd - 1.6, 0));
-  elevators.push({ name, lobby: lobbyElev, flat: flatElev, floorY, floorNo, shell, fh, base: Y + base, y0: Y, home: true });
-  playerHome.flat = { cx, cz, rect, floorY, back, side, hw, hd, elev: flatElev };
+  elevators.push({ name, lobby: lobbyElev, flat: flatElev, floorY, floorNo, shell, fh, base: Y + base, y0: Y, home: true, flatId: id });
+  const hf = { id, name, floorNo, price, cx, cz, rect, floorY, back, side, hw, hd, elev: flatElev };
+  homeFlats.push(hf); if (!playerHome.flat) playerHome.flat = hf;
   // møblerne stiller du selv (se furnish.js)
   // køkken med køleskab og spisebord
-  const kAt = L(-0.5, hw - 1);
-  B.box(M.white, kAt[0], Yo + 0.5, kAt[1], 3.2, 1, 3.2); B.box(M.lime, kAt[0], Yo + 1.03, kAt[1], 3.24, 0.06, 3.24);
-  boxCol(...W(...kAt), 1.6, 1.6);
+  const ks = hw > 6 ? 3.2 : 2.2, kAt = L(-0.5, hw - ks / 2 - 0.2);
+  B.box(M.white, kAt[0], Yo + 0.5, kAt[1], ks, 1, ks); B.box(M.lime, kAt[0], Yo + 1.03, kAt[1], ks + 0.04, 0.06, ks + 0.04);
+  boxCol(...W(...kAt), ks / 2, ks / 2);
   const fAt = L(-hd + 1, hw - 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), fAt[0], Yo + 1.1, fAt[1], 1.2, 2.2, 1.2); boxCol(...W(...fAt), 0.6, 0.6);
   playerHome.fridges.push([...W(...L(-hd + 2.3, hw - 0.9)), floorY]);
   colY = null;
@@ -737,12 +739,14 @@ function buildBlocks(scene) {
   entrance(scene, 50, -51, 0, 'Skolen', 'visit', 'Jeg skal i skole.');
   entrance(scene, 58, -30.4, 0, 'Biografen', 'visit', 'Jeg skal i biografen!');
   lobbyTower(scene, { id: 'himmel', name: 'Himmelhuset', u: 43, v: 43, w: 18, d: 16, door: 'n', floors: 26, flat: 20 });
-  lobbyTower(scene, { id: 'have', name: 'Havehuset', u: 60, v: 60, w: 12, d: 12, door: 'e', floors: 19 });
+  lobbyTower(scene, { id: 'have', name: 'Havehuset', u: 60, v: 60, w: 12, d: 12, door: 'e', floors: 19, flat: 17, price: 600 });
+  lobbyTower(scene, { id: 'sol', name: 'Solhuset', u: 87, v: 50, w: 11, d: 11, door: 'w', floors: 36, flat: 31, price: 1000 });
+  lobbyTower(scene, { id: 'sky', name: 'Skyhuset', u: 87, v: -87, w: 11, d: 11, door: 'w', floors: 42, flat: 40, price: 1800 });
   // flere høje tårne i bæltet mellem ringvejen og togbanen
   [[-50, -87, 0, 'Hospitalet', 'visit', 'Jeg skal til lægen.', 118], [50, -87, 0, 'Rådhuset', 'visit', 'Jeg har et møde på rådhuset.', 96],
-    [87, -50, -Math.PI / 2, 'Fitnesscentret', 'visit', 'Jeg skal træne!', 88], [87, 50, -Math.PI / 2, 'Solhuset', 'home', 'Jeg går hjem til Solhuset.', 140],
+    [87, -50, -Math.PI / 2, 'Fitnesscentret', 'visit', 'Jeg skal træne!', 88],
     [-87, 55, Math.PI / 2, 'Bølgehuset', 'home', 'Jeg går hjem til Bølgehuset.', 126], [-87, -64, Math.PI / 2, 'Museet', 'visit', 'Jeg skal se udstillingen.', 84],
-    [87, -87, 0, 'Skyhuset', 'home', 'Jeg går hjem til Skyhuset.', 150], [-87, -87, 0, 'Kontorbyen', 'visit', 'Jeg skal på arbejde.', 112],
+    [-87, -87, 0, 'Kontorbyen', 'visit', 'Jeg skal på arbejde.', 112],
     [87, 87, -Math.PI / 2, 'Stjernehuset', 'home', 'Jeg går hjem til Stjernehuset.', 108]].forEach(([u, v, face, name, kind, line, h], i) => {
     tower(scene, u, v, 10, 10, h, { round: i % 3 === 1 });
     entrance(scene, u + Math.sin(face) * 5.7, v + Math.cos(face) * 5.7, face, name, kind, line);

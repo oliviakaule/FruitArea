@@ -12,9 +12,13 @@ import { buildTransit } from './transit.js';
 import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats } from './city.js';
 import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
-import { createFurnisher, CATALOG, byId } from './furnish.js';
+import { createFurnishers, CATALOG, byId, SCREEN } from './furnish.js';
+import { createService } from './jobplay.js';
+import { createPhone } from './phone.js';
+import { createParty } from './party.js';
+import { drawChannel, CHANNELS } from './tv.js';
 import { buildPlot, STAGES } from './build.js';
 import { WATER_Y, CITY, PIER, buildTerrain, groundAt, randomLandSpot, clampWorld } from './terrain.js';
 
@@ -156,13 +160,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyF') jobInteract();
   if (e.code === 'KeyB') toggleCatalog();
+  if (e.code === 'KeyP' && playing) phone.toggle();
   if (e.code === 'KeyR') furnKey('r');
   if (e.code === 'KeyQ') furnKey('q');
-  if (e.code === 'Escape') { toggleCatalog(false); furnKey('q'); }
+  if (e.code === 'Escape') { toggleCatalog(false); furnKey('q'); if (phone.open()) phone.toggle(false); }
 });
 addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
 document.querySelectorAll('#touch button').forEach((b) => {
-  const tap = { use: interact, job: jobInteract, build: () => toggleCatalog(), turn: () => furnKey('r') }[b.dataset.k];
+  const tap = { use: interact, job: jobInteract, build: () => toggleCatalog(), turn: () => furnKey('r'), phone: () => playing && phone.toggle() }[b.dataset.k];
   if (tap) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); }); return; }
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[b.dataset.k] = true; });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => { keys[b.dataset.k] = false; }));
@@ -219,11 +224,38 @@ const workplaces = buildWorkplaces(), wpById = (id) => workplaces.find((w) => w.
 const jobLv = saved.jobs || {};             // { [arbejdsplads]: { lvl, xp } }
 let employer = wpById(saved.employer) ? saved.employer : null;
 const stock = saved.stock || {};            // møbler på lager
-const furn = createFurnisher(scene);
-furn.load(saved.furn);
+const owned = new Set(saved.owned || ['himmel']);
+let homeId = owned.has(saved.home) ? saved.home : 'himmel';
+const furn = createFurnishers(scene, (id) => owned.has(id));
+if (!location.hash) { const hf = homeFlats.find((f) => f.id === homeId); START.set(hf.cx, hf.floorY, hf.cz); }
+furn.load(Array.isArray(saved.furn) ? { himmel: saved.furn } : saved.furn);
+const service = createService(scene, { onPay: (kr) => { setMoney(money + kr); if (employer) lv(employer).xp += 6; }, onHold: (item) => holdItem(playerFig, item) });
+workplaces.forEach((w) => { w.lvl = () => lv(w.id).lvl; });
+// telefonen og festen
+const party = createParty(scene);
+const phone = createPhone({
+  money: () => money, flats: () => homeFlats, owns: (id) => owned.has(id), homeId: () => homeId,
+  buy(id) { const f = homeFlats.find((q) => q.id === id); if (owned.has(id) || money < f.price) return false; owned.add(id); setMoney(money - f.price); save(); return true; },
+  setHome(id) { homeId = id; save(); },
+  where() { const b = insideBuilding(player.position.x, player.position.z, player.position.y); return b ? `i ${b.name}` : player.position.x > 120 ? 'på stranden' : Math.hypot(player.position.x - CITY.x, player.position.z - CITY.z) < 140 ? 'i glasbyen' : 'ude i det grønne'; },
+  party: {
+    active: () => party.active(), guests: () => party.guests(), invite: (n) => party.invite(n), stop: () => party.stop(),
+    start() { if (money < 60) return false; const f = homeFlats.find((q) => q.id === homeId); if (!party.start(f)) return false; setMoney(money - 60); return true; },
+  },
+  job: () => (employer ? `Job: ${wpById(employer).title} hos ${wpById(employer).place}, niveau ${lv(employer).lvl}` : 'Du har ikke noget job endnu. Spørg rundt i byen (F).'),
+  toast: (t) => toast(t), saved: saved.phone, save: (d) => { saved.phone = d; save(); },
+  onOpen: (open) => { holdItem(playerFig, open ? 'phone' : (task ? (task.kind === 'garden' ? 'can' : 'box') : null)); },
+});
+// tv: når du sidder i en sofa foran fladskærmen, kører programmerne
+let tvCh = 0, tvT = 0, watching = null;
+const tvCtx = SCREEN.map.image.getContext('2d');
+function tvFor(s) {
+  if (!s || s.y === undefined) return null;
+  return furn.tvs().find((tv) => { const dx = tv.x - s.x, dz = tv.z - s.z, d = Math.hypot(dx, dz); return Math.abs(tv.y - s.y) < 1 && d < 9 && (dx * Math.sin(s.face) + dz * Math.cos(s.face)) / d > 0.6; }) || null;
+}
 if (saved.color) setColor(saved.color);
 plot.set(saved.build || 0);
-function save() { try { localStorage.setItem(SAVE, JSON.stringify({ money, build: plot.stage, jobs: jobLv, employer, stock, furn: furn.serialize(), color: saved.color })); } catch { /* ingen lagring */ } }
+function save() { try { localStorage.setItem(SAVE, JSON.stringify({ ...saved, money, build: plot.stage, jobs: jobLv, employer, stock, furn: furn.serialize(), owned: [...owned], home: homeId })); } catch { /* ingen lagring */ } }
 function setMoney(m) { money = Math.max(0, Math.round(m)); $('money').textContent = `🔑 ${money} kr`; save(); }
 function setColor(hex) { const m = playerFig.userData.mat; m.color.set(hex); m.emissive.set(hex).multiplyScalar(0.18); m.sheenColor.set(hex).lerp(new THREE.Color(0xffffff), 0.3); saved.color = hex; }
 setMoney(money);
@@ -253,7 +285,7 @@ function startTask(wp) {
   carry = null;
   return wp.kind === 'garden' ? 'Vagten er startet: vand blomsterbedene, som den grønne pil viser.' : 'Vagten er startet: kør eller gå med pizzaen derhen, hvor den grønne pil er.';
 }
-function stopWork() { if (task) { task = null; holdItem(playerFig, null); } working = null; if (seat?.type === 'work') standUp(); }
+function stopWork() { if (task) { task = null; holdItem(playerFig, null); } if (working) { working = null; service.stop(); } if (seat?.type === 'work') standUp(); }
 function jobAction() {
   if (lift || driving || furn.placing()) return null;
   const P = player.position;
@@ -270,6 +302,7 @@ function jobInteract() { if (!playing) return; const a = jobAction(); if (a && a
 const onShift = () => !!(task || working || (seat?.type === 'work' && employer === 'office'));
 // panelet i siden: løn pr. sekund, arbejdstid, tjente penge og niveau
 let panelT = 0;
+const orderEl = $('order');
 function workTick(dt) {
   const on = onShift(), wp = employer && wpById(employer);
   if (on && !shift) shift = { t: 0, earned: 0, acc: 0 };
@@ -285,6 +318,7 @@ function workTick(dt) {
   const L = lv(wp.id);
   $('jp-title').textContent = wp.title; $('jp-place').textContent = wp.place;
   $('jp-lvl').textContent = `${L.lvl} · ${LEVEL_NAMES[L.lvl - 1]}`; $('jp-wage').textContent = fmtKr(wageAt(wp, L.lvl));
+  $('jp-cust').textContent = working ? (() => { const i = service.info(); return `${i.queue + i.tables} venter · ${i.served} serveret`; })() : '–';
   $('jp-time').textContent = fmtTime(shift ? shift.t : 0); $('jp-earned').textContent = `${shift ? shift.earned : 0} kr`;
   $('jp-xp').style.width = `${L.lvl >= MAX_LEVEL ? 100 : Math.min(100, (L.xp / xpNeed(L.lvl)) * 100)}%`;
   $('jp-next').textContent = L.lvl >= MAX_LEVEL ? 'Højeste niveau!' : `Niveau ${L.lvl + 1} om ${fmtTime(xpNeed(L.lvl) - L.xp)} (${fmtKr(wageAt(wp, L.lvl + 1))})`;
@@ -310,13 +344,13 @@ function renderCatalog() {
     buy.addEventListener('click', () => {
       if (money < it.price) return;
       setMoney(money - it.price);
-      if (furn.inFlat(player.position)) { toggleCatalog(false); furn.start(it.id); toast(`Du købte ${it.name.toLowerCase()}. Gå hen hvor den skal stå og tryk E.`); }
+      if (furn.inFlat(player.position)) { toggleCatalog(false); furn.start(it.id, player.position); toast(`Du købte ${it.name.toLowerCase()}. Gå hen hvor den skal stå og tryk E.`); }
       else { stock[it.id] = (stock[it.id] || 0) + 1; save(); renderCatalog(); toast(`${it.name} bliver bragt hjem til din lejlighed.`); }
     });
     row.append(name, buy);
     if (stock[it.id] && home) {
       const put = document.createElement('button'); put.type = 'button'; put.textContent = 'Stil'; put.className = 'put';
-      put.addEventListener('click', () => { stock[it.id]--; save(); toggleCatalog(false); furn.start(it.id); toast(`Gå hen hvor ${it.name.toLowerCase()} skal stå og tryk E.`); });
+      put.addEventListener('click', () => { stock[it.id]--; save(); toggleCatalog(false); furn.start(it.id, player.position); toast(`Gå hen hvor ${it.name.toLowerCase()} skal stå og tryk E.`); });
       row.append(put);
     }
     list.append(row);
@@ -330,8 +364,9 @@ function furnKey(k) {
     if (k === 'q') { const id = furn.cancel(); stock[id] = (stock[id] || 0) + 1; save(); toast(`${byId[id].name} blev lagt på lager. Tryk B for at stille den igen.`); }
     return;
   }
+  if (k === 'r' && watching) { tvCh = (tvCh + 1) % CHANNELS.length; toast(`📺 ${CHANNELS[tvCh]}`); return; }
   if (k === 'r' && action?.more) { action.more(); return; }
-  if (k === 'r' && furn.inFlat(player.position)) { const n = furn.nearest(player.position); if (n) { standUp(); furn.pickUp(n.e); save(); toast(`Du løftede ${n.name.toLowerCase()}. E: stil · R: drej · Q: læg på lager`); } }
+  if (k === 'r' && furn.inFlat(player.position)) { const n = furn.nearest(player.position); if (n) { standUp(); furn.pickUp(n.e, player.position); save(); toast(`Du løftede ${n.name.toLowerCase()}. E: stil · R: drej · Q: læg på lager`); } }
 }
 function toast(text) { if (!text) return; $('toast').textContent = text; $('toast').classList.add('show'); toastT = 2.8; }
 function standUp() { if (seat && seat.occupied === 'player') seat.occupied = null; seat = null; }
@@ -384,7 +419,7 @@ function currentAction() {
   const P = player.position, D = playerHome.door, fy = P.y - 0.7;
   const here = (p) => (p[2] !== undefined ? Math.abs(fy - p[2]) < 1.5 : fy < CITY.y + 3);
   if (furn.placing()) { const it = furn.placing(); return { text: `E: Stil ${it.name.toLowerCase()} her · R: Drej · Q: Læg på lager`, run: () => { if (!furn.confirm()) return 'Der er ikke plads her. Prøv et andet sted.'; save(); return `${it.name} står nu i din lejlighed.`; } }; }
-  if (working) return { text: 'E: Hold fri', run: () => { working = null; return null; } };
+  if (working) { const a = service.action(P); if (a) return a; }
   if (seat) return { text: seat.type === 'work' ? 'E: Hold fri' : 'E: Rejs dig', run: () => { standUp(); return null; } };
   if (task && near2(...task.targets[0], task.kind === 'garden' ? 3 : 3.5)) return { text: `E: ${task.verb}`, run: () => {
     const wp = wpById(task.kind), b = bonusAt(wp, lv(wp.id).lvl);
@@ -393,8 +428,9 @@ function currentAction() {
     return `${task.done}. +${b} kr. ${task.targets.length} tilbage.`;
   } };
   { const wp = employer && wpById(employer);
-    if (wp && wp.kind === 'serve' && !working && near2(wp.work.x, wp.work.z, 1.6) && Math.abs(fy - wp.y) < 1.5) return { text: 'E: Start vagten', run: () => { working = wp; vel.set(0, 0, 0); return `Du står bag disken hos ${wp.place}. Du tjener ${fmtKr(wageAt(wp, lv(wp.id).lvl))}.`; } }; }
+    if (wp && wp.kind === 'serve' && !working && near2(wp.work.x, wp.work.z, 1.6) && Math.abs(fy - wp.y) < 1.5) return { text: 'E: Start vagten', run: () => { working = wp; service.start(wp); return `Vagten er startet hos ${wp.place}. Tag imod kundernes ordrer${wp.seats.length ? ', og server for gæsterne ved bordene' : ''}.`; } }; }
   for (const e of elevators) {
+    if (e.home && !owned.has(e.flatId) && near2(...e.lobby, 2.2) && P.y < e.floorY - 2) { const hf = homeFlats.find((f) => f.id === e.flatId); return { text: `Lejligheden på ${e.floorNo}. sal er til salg: ${hf.price} kr. Køb den på din telefon (P)` }; }
     if (near2(...e.lobby, 2.2) && P.y < e.floorY - 2) return { text: e.home ? `E: Tag elevatoren op til din lejlighed (${e.floorNo}. sal)` : `E: Tag elevatoren op (${floorLabel(e, e.floorY)})`, run: () => { ride(e, true); return null; } };
     if (near2(...e.flat, 2.2) && Math.abs(P.y - 0.7 - e.floorY) < 1) return { text: e.home ? 'E: Tag elevatoren ned til lobbyen' : 'E: Tag elevatoren ned', run: () => { ride(e, false); return null; } };
   }
@@ -441,6 +477,7 @@ function currentAction() {
 let action = null, jobA = null;
 function interact() { if (!playing) return; const a = currentAction(); if (a && a.run) toast(a.run()); }
 function extraAction() {
+  if (watching) return { text: 'R: Skift kanal' };
   if (lift || driving || seat || furn.placing()) return null;
   if (action?.more) return null;
   if (furn.inFlat(player.position)) { const n = furn.nearest(player.position); return { text: n ? `R: Flyt ${n.name.toLowerCase()} · B: Indret` : 'B: Indret' }; }
@@ -480,9 +517,8 @@ renderer.setAnimationLoop(() => {
     player.position.set(car.position.x, car.position.y + 0.9, car.position.z); player.rotation.y = car.rotation.y;
     if (!dragging) { let d = car.rotation.y + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * 2.5); }
     vel.set(0, 0, 0); onGround = true;
-  } else if (playing && (transit.riding() || seat || working)) {
-    if ((seat || working) && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) { standUp(); working = null; }
-    if (working) { player.position.set(working.work.x, working.y + 0.7, working.work.z); player.rotation.y = working.work.face; }
+  } else if (playing && (transit.riding() || seat)) {
+    if (seat && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) standUp();
     if (seat) { player.position.set(seat.x, playerFloor(seat.x, seat.z, player.position.y) + 0.7, seat.z); player.rotation.y = seat.face; }
     vel.set(0, 0, 0); onGround = true;
     animateFigure(playerFig, t, 0); playerFig.position.y -= 0.7; body.scale.set(1, 1, 1);
@@ -536,11 +572,26 @@ renderer.setAnimationLoop(() => {
     if (seat?.lie) { playerFig.rotation.x = -1.35; playerFig.position.y = -0.7 + (seat.lieH || 0.6); playerFig.position.z = 0.85; arms[0].rotation.x = arms[1].rotation.x = 0.3; }
     else if (seat || transit.riding() === 'bus') { playerFig.position.y = -0.7 + (seat ? (seat.sh ?? 0.4) : 0.5) - 0.1; arms[0].rotation.x = arms[1].rotation.x = -0.7; }
     if (eatT > 0) { eatT -= dt; arms[1].rotation.x = -2.5; head.rotation.x = -0.15; if (eatT <= 0) { eatT = 0; head.rotation.x = 0; toast(`Mmm! ${carryName[0].toUpperCase()}${carryName.slice(1)} var lækker.`); carry = null; holdItem(playerFig, null); } }
-    else if (carry || task) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
+    else if (carry || task || working || phone.open()) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
     player.userData.riding = !!(transit.riding() || driving);
     if (seat && seat.type === 'work') { arms[0].rotation.x = -1.1 + Math.sin(t * 12) * 0.08; arms[1].rotation.x = -1.1 + Math.cos(t * 12) * 0.08; }
-    if (working) { arms[0].rotation.x = -0.9 + Math.sin(t * 3) * 0.3; arms[1].rotation.x = -0.9 + Math.cos(t * 2.6) * 0.3; }
+    if (working) {
+      service.update(dt, t);
+      if (Math.hypot(player.position.x - working.work.x, player.position.z - working.work.z) > 30 || Math.abs(player.position.y - 0.7 - working.y) > 4) { stopWork(); toast('Du gik fra din vagt.'); }
+      let shown = false;
+      for (const b of service.bubbles()) {
+        const v = new THREE.Vector3(b.p.x, b.p.y + 2.6, b.p.z).project(camera);
+        if (v.z > 1 || Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9 || b.p.distanceTo(player.position) > 25) continue;
+        orderEl.style.left = `${(v.x + 1) * 50}%`; orderEl.style.top = `${(1 - v.y) * 50}%`; orderEl.textContent = b.text; shown = true; break;
+      }
+      orderEl.classList.toggle('show', shown);
+    } else { orderEl.classList.remove('show'); if (service.active()) service.update(dt, t); }
     workTick(dt);
+    party.update(dt, t);
+    const w2 = seat ? tvFor(seat) : null;
+    if (w2 && !watching) { toast(`📺 Du ser tv: ${CHANNELS[tvCh]}. R: skift kanal`); camYaw = seat.face + Math.PI; camPitch = 0.25; }
+    watching = w2;
+    if (watching && (tvT += dt) > 0.1) { tvT = 0; drawChannel(tvCtx, 256, 144, t, tvCh); SCREEN.map.needsUpdate = true; }
     furn.update(player);
     if (furn.placing() && !furn.inFlat(player.position) && !lift) furnKey('q');
     marker.visible = !!task;
@@ -550,7 +601,7 @@ renderer.setAnimationLoop(() => {
     playerFig.userData.umbrella.visible = umb; if (umb && !carry && !seat) { arms[1].rotation.x = -0.5; arms[1].rotation.z = 0.6; } else arms[1].rotation.z = 0.25;
     // dit hus: døren glider til side
     { const D = playerHome.door; D.t += ((D.open ? 1 : 0) - D.t) * Math.min(1, dt * 4); D.panel.position.z = D.z + D.t * 2.9; D.col.off = D.open; }
-    if (sleepT > 0) { sleepT -= dt; if (sleepT < 1.1 && $('fade').classList.contains('show')) { $('fade').classList.remove('show'); weatherFx.set('sol'); weatherFx.setHour(7); toast('Du sov godt! Godmorgen, klokken er 7.'); } }
+    if (sleepT > 0) { sleepT -= dt; if (sleepT < 1.1 && $('fade').classList.contains('show')) { $('fade').classList.remove('show'); weatherFx.set('sol'); weatherFx.setHour(7); updateNPCs.morning(); party.stop(); toast('Du sov godt! Godmorgen, klokken er 7.'); } }
     toast(transit.update(dt, t, player, playerFig));
     action = currentAction(); jobA = jobAction(); const extra = extraAction();
     const ptxt = [action?.text, jobA?.text, extra?.text].filter(Boolean).join(' · ');
@@ -577,6 +628,7 @@ renderer.setAnimationLoop(() => {
 
   fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.25; });
   updaters.forEach((u) => u(dt, t));
+  weatherFx.indoor = !!lift || !!insideBuilding(camera.position.x, camera.position.z, camera.position.y - 1) || !!insideBuilding(player.position.x, player.position.z, player.position.y);
   weatherFx.update(dt, t, camera);
   updateNPCs(dt, t, player);
   if (!playing) transit.update(dt, t, player, playerFig);
@@ -637,4 +689,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

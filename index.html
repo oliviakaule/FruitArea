@@ -22,6 +22,7 @@
       <div class="jp-row"><span>Løn</span><b id="jp-wage">0 kr/s</b></div>
       <div class="jp-row"><span>Arbejdstid</span><b id="jp-time">00:00</b></div>
       <div class="jp-row"><span>Tjent på vagten</span><b id="jp-earned">0 kr</b></div>
+      <div class="jp-row"><span>Kunder</span><b id="jp-cust">–</b></div>
       <div class="jp-bar"><i id="jp-xp"></i></div>
       <div class="jp-next" id="jp-next"></div>
       <div class="jp-state" id="jp-state"></div>
@@ -31,9 +32,11 @@
       <p id="cat-note"></p>
       <div id="cat-list"></div>
     </div>
+    <div id="phone" aria-label="Boblefon"></div>
     <div id="fade"></div>
     <button id="quality" type="button">Grafik: høj</button>
     <div id="speech"></div>
+    <div id="order"></div>
     <div id="prompt"></div>
     <div id="toast"></div>
     <div id="overlay">
@@ -41,11 +44,11 @@
         <h1>FruitArea</h1>
         <p id="msg">Du vågner hjemme i din lejlighed på 21. sal i Himmelhuset. Tag glaselevatoren ned og gå rundt i byen. Spørg om job på caféen, i Madgaden, i mallen, i parken eller i tårnenes lobby, og tjen penge: jo højere niveau, jo højere løn. Køb møbler i Boble Bolig og indret din lejlighed, som du vil. Boblemallen har to etager og en masse butikker. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste.</p>
         <button id="start">Start spillet</button>
-        <p class="keys">Gå: WASD / piletaster · Løb: Shift · Hop: mellemrum · Gør ting: E · Spørg om job: F · Indret: B · Drej/flyt møbel: R · Kamera: træk med musen, zoom med hjulet</p>
+        <p class="keys">Gå: WASD / piletaster · Løb: Shift · Hop: mellemrum · Gør ting: E · Spørg om job: F · Indret: B · Drej/flyt møbel: R · Telefon: P · Kamera: træk med musen, zoom med hjulet</p>
       </div>
     </div>
     <div id="touch">
-      <button data-k="left">◀</button><button data-k="fwd">▲</button><button data-k="back">▼</button><button data-k="right">▶</button><button data-k="use" class="use">E</button><button data-k="job" class="use">F</button><button data-k="build" class="use">B</button><button data-k="turn" class="use">R</button><button data-k="jump" class="jump">Hop</button>
+      <button data-k="left">◀</button><button data-k="fwd">▲</button><button data-k="back">▼</button><button data-k="right">▶</button><button data-k="use" class="use">E</button><button data-k="job" class="use">F</button><button data-k="build" class="use">B</button><button data-k="turn" class="use">R</button><button data-k="phone" class="use">📱</button><button data-k="jump" class="jump">Hop</button>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>
