@@ -216,7 +216,7 @@ function win() {
 }
 const SWIM_Y = WATER_Y - 0.95;  // på dybt vand svømmer man med hovedet over vandet
 const floorAt = (x, z) => Math.max(groundAt(x, z), SWIM_Y);
-const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, beachCount: 14, meadowSpots: Array.from({ length: 12 }, () => randomLandSpot(15, 220)) });
+const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 66, beachCount: 14, meadowSpots: Array.from({ length: 12 }, () => randomLandSpot(15, 220)) });
 
 // Ting man kan gøre: sætte sig, købe og spise, hoppe på bus og tog, køre bil, låse sit hus op og sove
 let seat = null, carry = null, carryName = '', eatT = 0, toastT = 0, driving = null, sleepT = 0;
@@ -736,4 +736,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { doors, map, guide: () => guide, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { colliders, buildings, shopCounters, pois, doors, map, guide: () => guide, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

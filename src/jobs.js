@@ -33,12 +33,15 @@ export function buildWorkplaces() {
     else if (KIOSK_TITLES[p.place]) {
       const c = pois.find((q) => q.place === p.place && q.counter)?.counter;
       serveFrom(`kiosk-${p.place}`, KIOSK_TITLES[p.place], p.place, p.x, p.z, p.face, CITY.y, 1.0, 65, [[c?.what || 'en sandwich', c?.item || 'food']], 'gade');
+    } else if (p.job) {
+      serveFrom(`shop-${p.building}`, p.job.title, p.place, p.x, p.z, p.face, CITY.y, 1.2, 70, p.job.menu?.length ? p.job.menu : [['en pose', 'box']], p.job.tables || null);
     } else if (['himmel', 'have', 'sol', 'sky'].includes(p.building)) serveFrom(`lobby-${p.building}`, 'Concierge', p.place, p.x, p.z, p.face, CITY.y, 1.3, 60, [['en ekstra nøgle', 'box'], ['en pakke fra posten', 'box'], ['et kort over byen', 'box']]);
   }
   for (const c of shopCounters) {
     const [sx, sz] = c.staff;
     const menu = c.items.filter((it) => !it[2]?.catalog && !it[2]?.color).map(([what, , ex]) => [what, ex?.item || 'box']);
     const food = menu.some((m) => m[1] !== 'box');
+    if (c.where) continue;
     serveFrom(`mall-${c.name}`, MALL_TITLES[c.name] || 'Ekspedient', `${c.name} i Boblemallen`, sx, sz, c.face, c.y, c.y > CITY.y + 1 ? 1.3 : 1.2, 65,
       menu.length ? menu : c.name === 'Boble Mode' ? [['en lyserød dragt', 'box'], ['en grøn dragt', 'box']] : [['en boblelampe', 'box'], ['en blød pude', 'box']], food && c.y < CITY.y + 1 ? 'mall' : null);
   }

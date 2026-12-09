@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY } from './terrain.js';
+import { buildShops, doorClear } from './shops.js';
 import { addTrees } from './details.js';
 import { glowMats } from './weather.js';
 
@@ -343,7 +344,7 @@ function buildStreets(scene) {
     }
   }));
   // ikke foran dit hus
-  const clear = ([u, v]) => !(u > -94 && u < -79 && v > -47 && v < -33);
+  const clear = ([u, v]) => !(u > -94 && u < -79 && v > -47 && v < -33) && doorClear(u, v);
   for (const list of [lampSpots, treeSpots]) { const keep = list.filter(clear); list.length = 0; list.push(...keep); }
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 5, 8), M.white, lampSpots.length);
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2c8, emissiveIntensity: 1.4 }); glowMats.push({ mat: lampMat, day: 1.2, night: 4 });
@@ -434,45 +435,6 @@ function entrance(scene, u, v, face, name, kind, line) {
   g.add(door, frame, canopy, sign); g.position.set(x + fx * 0.08, Y, z + fz * 0.08); g.rotation.y = face; scene.add(g);
   const mat = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), M.lime); mat.rotation.x = -Math.PI / 2; mat.rotation.z = face; mat.position.set(x + fx * 1, Y + 0.06, z + fz * 1); scene.add(mat);
   places.push({ name, kind, line, door: [x + fx * 2.2, z + fz * 2.2] });
-}
-
-// ---------- Madgaden: små boder med personale bag disken ----------
-const KIOSKS = [
-  ['Pizzeria Boble', 0xff8a1e, { item: 'food', what: 'et stykke pizza', name: 'pizzaen' }],
-  ['Bageriet', 0xe8b070, { item: 'food', what: 'en kanelsnegl', name: 'kanelsneglen' }],
-  ['Sushi Bølgen', 0x5fd3ff, { item: 'food', what: 'en sushi', name: 'sushien' }],
-  ['Juicebaren', 0x9be83a, { item: 'cup', what: 'en kiwi-juice', name: 'juicen' }],
-  ['Burgerhuset', 0xffd21e, { item: 'food', what: 'en burger', name: 'burgeren' }],
-  ['Nudelbaren', 0xff4fa3, { item: 'food', what: 'en nudelsuppe', name: 'suppen' }],
-];
-function kiosks(scene) {
-  const B = batcher(), V = 88;
-  [-66, -44, -22, 22, 44, 66].forEach((u, i) => {
-    const [name, col, counter] = KIOSKS[i];
-    const c = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.2, clearcoat: 1 });
-    B.box(M.white, u, 0.08, V, 6.4, 0.16, 4.4);                 // gulv
-    B.box(M.white, u, 1.8, V + 2.1, 6.4, 3.6, 0.2);              // bagvæg
-    B.box(c, u, 2.2, V + 1.95, 5, 1.2, 0.05);                    // menutavle
-    B.box(M.glass, u - 3.1, 1.8, V, 0.12, 3.6, 4.2); B.box(M.glass, u + 3.1, 1.8, V, 0.12, 3.6, 4.2);
-    B.box(M.white, u, 3.7, V, 6.8, 0.25, 4.8);                   // tag
-    B.box(c, u, 3.45, V - 2.55, 6.8, 0.5, 0.5);                  // markise
-    B.box(M.white, u, 0.55, V - 1.4, 5.6, 1.1, 0.8); B.box(c, u, 1.05, V - 1.4, 5.64, 0.15, 0.84); // disk
-    for (let k = 0; k < 6; k++) B.ball(pick([c, M.lime, M.white]), u - 2 + k * 0.8, 1.25, V - 1.4, 0.18, 1, 0.6, 1);
-    B.box(M.dark, u + 1.8, 1.1, V + 1.5, 1.2, 0.05, 0.7); B.box(new THREE.MeshPhysicalMaterial({ color: 0xc8d8e8, metalness: 0.8, roughness: 0.15 }), u - 1.8, 1.3, V + 1.6, 1, 1.4, 0.7);
-    const sign = signMesh(name); const [sx, sz] = W(u, V - 2.85); sign.position.set(sx, Y + 4.3, sz); sign.rotation.y = Math.PI; scene.add(sign);
-    const [x, z] = W(u, V);
-    boxCol(x, z + 2.1, 3.2, 0.15); boxCol(x - 3.1, z, 0.1, 2.2); boxCol(x + 3.1, z, 0.1, 2.2); boxCol(x, z - 1.4, 2.8, 0.4);
-    poi('shop', name, u - 1, V - 2.6, 0, { counter: { ...counter, group: 'gade' } });
-    poi('shop', name, u + 1, V - 2.6, 0, { counter: { ...counter, group: 'gade' } });
-    poi('staff', name, u, V - 0.3, Math.PI);
-  });
-  B.flush(scene);
-  [-55, -33, 33, 55].forEach((u) => cafeTable(scene, u, V, 'Madgaden', undefined, 'gade'));
-  // pizzabud søges: et lille skilt ved Pizzeria Boble
-  { const [x, z] = W(-70.6, 85.2); const sg = signMesh('Bud søges'); sg.scale.setScalar(0.45); sg.position.set(x, Y + 2.3, z); scene.add(sg);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2), M.white); pole.position.set(x, Y + 1, z); scene.add(pole);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 28), M.lime); ring.rotation.x = -Math.PI / 2; ring.position.set(x, Y + 0.06, z + 1.2); scene.add(ring);
-    jobSpots.pizza = [x, z + 1.2]; }
 }
 
 // ---------- Dit eget hus (låst, du har nøglen) ----------
@@ -825,14 +787,24 @@ function buildBlocks(scene) {
     [[-6, 10], [6, 10]].forEach(([dx]) => { box(scene, new THREE.MeshPhysicalMaterial({ color: 0xc0d8e8, metalness: 0.8, roughness: 0.1 }), x + 14.4, Y + 1.8, z + dx, 0.3, 3.6, 2.4, false); });
     poi('wait', 'elevatoren', 50 + 12.5, -6, Math.PI / 2, { building: 'office' }); poi('wait', 'elevatoren', 50 + 12.5, 6, Math.PI / 2, { building: 'office' });
     { const s = makeScreen(8, 3.6, 5); s.position.set(x, Y + 4.4, z - 14.6); scene.add(s); }
-    for (let k = 0; k < 4; k++) {
-      const du = 44 + (k % 2) * 6, dv = -9 + Math.floor(k / 2) * 18;
+    for (let k = 0; k < 8; k++) {
+      const du = [44, 50, 56, 61][k % 4], dv = -9 + Math.floor(k / 4) * 18;
       const [tx, tz] = W(du, dv); box(scene, M.white, tx, Y + 0.75, tz, 2.4, 0.1, 1.2); box(scene, M.white, tx, Y + 0.37, tz, 0.2, 0.75, 1);
       const scr = makeScreen(1.2, 0.7, k); scr.position.set(tx, Y + 1.3, tz - 0.4); scene.add(scr);
       boxCol(tx, tz, 1.2, 0.6);
       poi('work', 'kontoret', du, dv + 1.1, Math.PI, { seat: true, building: 'office', sh: 0.55 }); officeChair(scene, du, dv + 1.1);
     }
     plantPot(scene, 38, -12, 0.9); plantPot(scene, 38, 12, 0.9);
+    // kaffekrog med kaffemaskine, vandautomat og frugtskål
+    { const [kx, kz] = W(44, -13.6); box(scene, M.white, kx, Y + 0.5, kz, 4, 1, 1); box(scene, M.lime, kx, Y + 1.02, kz, 4.04, 0.06, 1.04, false);
+      const cm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.5), new THREE.MeshPhysicalMaterial({ color: 0xc0d8e8, metalness: 0.85, roughness: 0.1 })); cm.position.set(kx - 1.2, Y + 1.4, kz); scene.add(cm);
+      const wc = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.6, 16), new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.6, roughness: 0 })); wc.position.set(kx + 1.3, Y + 1.4, kz); scene.add(wc);
+      for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshPhysicalMaterial({ color: [0xff3b3b, 0xffa21f, 0x9bd23c, 0xffe03a, 0xff4fa3][i], roughness: 0.2, clearcoat: 1 })); f.position.set(kx + (i - 2) * 0.2, Y + 1.15, kz + (i % 2) * 0.15); scene.add(f); }
+      boxCol(kx, kz, 2, 0.5); poi('look', 'kaffekrogen', 44, -12.3, Math.PI, { building: 'office' }); poi('chat', 'kaffekrogen', 42.5, -11.5, Math.PI / 2, { building: 'office', pair: true }); poi('chat', 'kaffekrogen', 44, -11.5, -Math.PI / 2, { building: 'office', pair: true }); }
+    // mødebord med stole
+    { const [mx, mz] = W(56, 0); const tb = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.08, 32), M.white); tb.position.set(mx + 4.5, Y + 0.78, mz); scene.add(tb);
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, 0.78, 16), M.white); lg.position.set(mx + 4.5, Y + 0.39, mz); scene.add(lg); circCol(mx + 4.5, mz, 1.7); }
+    plantPot(scene, 63, -13, 0.7); plantPot(scene, 63, 13, 0.7);
     [[42, 8], [42, -8]].forEach(([u, v]) => { const [sx, sz] = W(u, v); box(scene, M.white, sx, Y + 0.35, sz, 1, 0.7, 2.4); box(scene, new THREE.MeshPhysicalMaterial({ color: 0x9be83a, roughness: 0.3 }), sx + 0.35, Y + 0.85, sz, 0.3, 0.6, 2.4); boxCol(sx, sz, 0.5, 1.2);
       poi('sit', 'lobbyen', u - 0.2, v - 0.5, -Math.PI / 2, { seat: true, building: 'office', sh: 0.7 }); poi('sit', 'lobbyen', u - 0.2, v + 0.5, -Math.PI / 2, { seat: true, building: 'office', sh: 0.7 }); });
   }
@@ -897,7 +869,7 @@ function buildBlocks(scene) {
     tower(scene, u, v, 10, 10, h, { round: i % 3 === 1 });
     entrance(scene, u + Math.sin(face) * 5.7, v + Math.cos(face) * 5.7, face, name, kind, line);
   });
-  kiosks(scene);
+  buildShops(scene, { hollow, batcher, poi, boxCol, circCol, signMesh, cafeTable, makeScreen, shopCounters, jobSpots, W, Y, M });
   playerHouse(scene);
   // skærme på nogle tårnfacader
   [[-60, -52.8, 0]].forEach(([u, v, r], i) => { const s = makeScreen(9, 4, i * 2); const [x, z] = W(u, v); s.position.set(x, Y + 9, z); s.rotation.y = r === 0 ? 0 : Math.PI; scene.add(s); });
