@@ -25,7 +25,7 @@ export function addNPCs(scene, { count, spots, floorAt, colliders, camera }) {
   const tmp = new THREE.Vector3();
 
   function pickTarget(n) {
-    const a = rand(0, Math.PI * 2), r = rand(5, 22);
+    const a = rand(0, Math.PI * 2), r = rand(4, 14);
     n.target.set(n.home.x + Math.cos(a) * r, n.home.y + Math.sin(a) * r);
   }
 

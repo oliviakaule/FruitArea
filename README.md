@@ -2,7 +2,7 @@
 
 Et 3D-spil i **Frutiger Aero**-stil: blanke bobler, klar himmel, vand og frisk grøn natur.
 
-Du går rundt som en blank, blå gelé-figur i en åben verden med bakkede enge, en flod med en hvid bro, stier og en by af buede glastårne med kupler og springvand. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste. Figuren kan også gå hen over floden. Rundt omkring går NPCer i mange farver, som stopper og siger hej, når du kommer tæt på.
+Du starter midt i glasbyen med biler på ringvejen, reklameskærme, frugtboder, bænke og masser af fodgængere. Herfra går du rundt som en blank, blå gelé-figur i en åben verden med bakkede enge, en flod med en hvid bro, stier og en by af buede glastårne med kupler og springvand. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste. Figuren kan også gå hen over floden. Rundt omkring går NPCer i mange farver, som stopper og siger hej, når du kommer tæt på.
 
 ## Styring
 

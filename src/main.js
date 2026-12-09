@@ -8,6 +8,7 @@ import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from '.
 import { addDistrict, addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
 import { makeFigure, animateFigure } from './character.js';
 import { addNPCs } from './npc.js';
+import { addCityLife } from './citylife.js';
 import { WORLD, WATER_Y, CITY, buildTerrain, groundAt, randomLandSpot } from './terrain.js';
 
 const FRUIT_COUNT = 40;
@@ -44,7 +45,8 @@ scene.add(sun, sun.target);
 // Landskab, by og natur
 const waterFx = waterMaterial();
 buildTerrain(scene, waterFx.mat);
-const colliders = addDistrict(scene, CITY, groundAt);
+const { colliders, towers } = addDistrict(scene, CITY, groundAt);
+const updateCity = addCityLife(scene, CITY, groundAt, colliders, towers);
 addFarSkyline(scene);
 const spots = (n, minR, maxR) => Array.from({ length: n }, () => randomLandSpot(minR, maxR));
 addTrees(scene, spots(260, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
@@ -123,7 +125,7 @@ renderer.domElement.addEventListener('wheel', (e) => { camDist = Math.min(30, Ma
 // Spiltilstand
 const $ = (id) => document.getElementById(id);
 const vel = new THREE.Vector3();
-const START = new THREE.Vector3(0, 0, 60);
+const START = new THREE.Vector3(CITY.x, 0, CITY.z + 24);
 let score = 0, playing = false, onGround = false;
 function reset() {
   fruits.forEach((f) => scene.remove(f)); fruits.length = 0;
@@ -140,7 +142,7 @@ function win() {
 }
 const floorAt = (x, z) => Math.max(groundAt(x, z), WATER_Y - 0.15); // figuren kan gå på vandet
 const npcSpots = [
-  ...Array.from({ length: 14 }, () => { const a = Math.random() * 6.28, r = 14 + Math.random() * 45; return [CITY.x + Math.cos(a) * r, 0, CITY.z + Math.sin(a) * r]; }),
+  ...Array.from({ length: 34 }, () => { const a = Math.random() * 6.28, r = 8 + Math.random() * 50; return [CITY.x + Math.cos(a) * r, 0, CITY.z + Math.sin(a) * r]; }),
   ...Array.from({ length: 6 }, (_, i) => [Math.random() * 16 - 8, 0, 50 - i * 18]),
   ...Array.from({ length: 16 }, () => randomLandSpot(15, 220)),
 ];
@@ -216,6 +218,7 @@ renderer.setAnimationLoop(() => {
   fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.25; });
   updaters.forEach((u) => u(dt, t));
   updateNPCs(dt, t, player);
+  updateCity(dt, t, player);
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
   // kamera der følger, men ikke går under jorden

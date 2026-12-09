@@ -74,13 +74,14 @@ function makeTower(kind, r, h, white) {
 export function addDistrict(scene, city, groundAt) {
   const white = new THREE.MeshPhysicalMaterial({ color: 0xf7fcff, roughness: 0.15, clearcoat: 1 });
   const domeMat = new THREE.MeshPhysicalMaterial({ color: 0xcff0ff, transmission: 0.85, thickness: 0.5, roughness: 0.02, clearcoat: 1, transparent: true });
-  const colliders = [];
+  const colliders = [], towers = [];
   const place = (x, z, r, h, kind) => {
     const t = makeTower(kind, r, h, white);
     t.position.set(x, groundAt(x, z) - 0.2, z);
     t.lookAt(city.x, t.position.y, city.z);
     scene.add(t);
     colliders.push({ x, z, r: kind === 'ellipse' ? r * 0.8 : r });
+    towers.push({ x, z, r, kind, obj: t });
     return t;
   };
   place(city.x, city.z - 6, 9, 140, 'curve'); // det store midtertårn
@@ -103,7 +104,7 @@ export function addDistrict(scene, city, groundAt) {
   scene.add(basin, pool, jet, orb);
   colliders.push({ x: fx, z: fz, r: 5.4 });
   // glaskupler
-  [[-30, 30], [32, 28], [-50, -20], [50, -26]].forEach(([dx, dz]) => {
+  [[-52, 52], [54, 50], [-72, -22], [72, -26]].forEach(([dx, dz]) => {
     const x = city.x + dx, z = city.z + dz, r = rand(5, 7);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
     dome.position.set(x, groundAt(x, z) - 0.1, z);
@@ -122,13 +123,14 @@ export function addDistrict(scene, city, groundAt) {
   // lygtepæle med lysende kugler langs pladsen
   const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 4, 8), lampGeo = new THREE.SphereGeometry(0.35, 16, 8);
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcff4ff, emissiveIntensity: 1.5 });
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2, x = city.x + Math.cos(a) * 33, z = city.z + Math.sin(a) * 33, y = groundAt(x, z);
+  for (let i = 0; i < 40; i++) {
+    const rr = i % 2 ? 30.6 : 38.4, a = (Math.floor(i / 2) / 20) * Math.PI * 2 + (i % 2) * 0.08;
+    const x = city.x + Math.cos(a) * rr, z = city.z + Math.sin(a) * rr, y = groundAt(x, z);
     const pole = new THREE.Mesh(poleGeo, white); pole.position.set(x, y + 2, z);
     const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(x, y + 4.2, z);
     scene.add(pole, lamp);
   }
-  return colliders;
+  return { colliders, towers };
 }
 
 // Fjern skyline langt ude
