@@ -1,28 +1,31 @@
 // FruitArea – hop mellem svævende øer og saml frugt. Frutiger Aero-stil.
 import * as THREE from 'three';
+import { addEnvironment, addSkyline, addGlobe, addMeadows, addLeaves, addDroplets, addSkyDecor } from './world.js';
 
 const GAME_TIME = 90;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcdeeff, 50, 160);
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
+scene.fog = new THREE.Fog(0xcdeeff, 120, 320);
+addEnvironment(renderer, scene);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 700);
 
 // Himmel
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(250, 32, 16), new THREE.ShaderMaterial({
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
-  uniforms: { top: { value: new THREE.Color(0x1f8fff) }, bottom: { value: new THREE.Color(0xeafaff) } },
+  uniforms: { top: { value: new THREE.Color(0x0a5fe8) }, bottom: { value: new THREE.Color(0xeafaff) } },
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.25,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, h),1.0); }',
 })));
 
 // Lys
-scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x6fcf4f, 1.3));
+scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x4cb830, 0.7));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(20, 40, 10);
 sun.castShadow = true;
@@ -32,7 +35,7 @@ scene.add(sun);
 
 // Vand
 const water = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshPhysicalMaterial({
-  color: 0x2fb0ff, roughness: 0.05, transparent: true, opacity: 0.88, clearcoat: 1 }));
+  color: 0x0a8fff, emissive: 0x0a6fd0, emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.95, clearcoat: 0.6, envMapIntensity: 0.25 }));
 water.rotation.x = -Math.PI / 2;
 water.position.y = -3;
 scene.add(water);
@@ -42,7 +45,7 @@ const islandData = [
   [0, 0, 9, 0], [16, -6, 5, 1.5], [26, 6, 6, 3], [10, 14, 5, 2], [0, 25, 4.5, 3],
   [-16, 8, 6, 1.5], [-20, -6, 5, 2.5], [-6, -16, 5.5, 2], [5, -24, 4, 3], [27, -12, 5, 3.5],
 ];
-const grassMat = new THREE.MeshStandardMaterial({ color: 0x74d84f, roughness: 0.55 });
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x3fbf1f, roughness: 0.5 });
 const dirtMat = new THREE.MeshStandardMaterial({ color: 0xc9a56b, roughness: 0.9 });
 const islands = islandData.map(([x, z, r, h]) => {
   const g = new THREE.Group();
@@ -69,6 +72,11 @@ islands.forEach((is, i) => {
   t.position.set(is.x + is.r * 0.55, is.y, is.z - is.r * 0.35);
   scene.add(t);
 });
+
+// Frutiger Aero-verden omkring øerne
+addSkyline(scene);
+addMeadows(scene, islands);
+const updaters = [addGlobe(scene), addLeaves(scene, islands), addDroplets(scene), addSkyDecor(scene)];
 
 // Bobler i luften
 const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.95, thickness: 0.2, roughness: 0,
@@ -209,6 +217,7 @@ renderer.setAnimationLoop(() => {
   }
 
   fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.2; });
+  updaters.forEach((u) => u(dt, t));
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 20) b.position.y = -3; });
 
   const camDist = 10;
