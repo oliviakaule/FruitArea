@@ -92,9 +92,9 @@ export function addGlobe(scene) {
   const shell = new THREE.Mesh(new THREE.SphereGeometry(11.5, 48, 32), new THREE.MeshPhysicalMaterial({
     color: 0xffffff, transmission: 1, thickness: 0.5, roughness: 0, clearcoat: 1, iridescence: 0.6, transparent: true, opacity: 0.9 }));
   group.add(earth, shell);
-  group.position.set(-25, 24, -50);
+  group.position.set(-45, 48, -70);
   scene.add(group);
-  return (dt) => { earth.rotation.y += dt * 0.08; group.position.y = 26 + Math.sin(performance.now() / 2000) * 0.8; };
+  return (dt) => { earth.rotation.y += dt * 0.08; group.position.y = 48 + Math.sin(performance.now() / 2000) * 0.8; };
 }
 
 // Mælkebøtter og græstotter på øerne

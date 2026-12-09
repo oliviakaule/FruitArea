@@ -1,13 +1,14 @@
-// FruitArea – hop mellem svævende øer og saml frugt. Frutiger Aero-stil.
+// FruitArea – en åben Frutiger Aero-verden: gå rundt, udforsk glasbyen og saml frugt.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from './world.js';
-import { addCity, addTrees, addFlowers, addIslandDetails, waterMaterial, addCloudsAndPlane } from './details.js';
+import { addDistrict, addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
+import { WORLD, WATER_Y, CITY, buildTerrain, groundAt, randomLandSpot } from './terrain.js';
 
-const GAME_TIME = 90;
+const FRUIT_COUNT = 40;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -18,68 +19,44 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xd8f2ff, 140, 420);
+scene.fog = new THREE.Fog(0xcfeeff, 160, 520);
 addEnvironment(renderer, scene);
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1200);
 
 // Himmel
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false,
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { top: { value: new THREE.Color(0x0a5fe8) }, bottom: { value: new THREE.Color(0xeafaff) } },
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.25,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, h),1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.2,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, h),1.0); }',
 })));
 
 // Lys
 scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x4cb830, 0.7));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.position.set(20, 40, 10);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 120 });
-scene.add(sun);
+Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, far: 160 });
+scene.add(sun, sun.target);
 
-// Vand
+// Landskab, by og natur
 const waterFx = waterMaterial();
-const water = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), waterFx.mat);
-water.rotation.x = -Math.PI / 2;
-water.position.y = -3;
-scene.add(water);
-
-// Øer: [x, z, radius, højde]
-const islandData = [
-  [0, 0, 9, 0], [16, -6, 5, 1.5], [26, 6, 6, 3], [10, 14, 5, 2], [0, 25, 4.5, 3],
-  [-16, 8, 6, 1.5], [-20, -6, 5, 2.5], [-6, -16, 5.5, 2], [5, -24, 4, 3], [27, -12, 5, 3.5],
-];
-const grassMat = new THREE.MeshStandardMaterial({ color: 0x34b018, roughness: 0.5 });
-const dirtMat = new THREE.MeshStandardMaterial({ color: 0xc9a56b, roughness: 0.9 });
-const islands = islandData.map(([x, z, r, h]) => {
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.95, 0.8, 40), grassMat);
-  top.position.y = -0.4; top.receiveShadow = true; top.castShadow = true;
-  const base = new THREE.Mesh(new THREE.ConeGeometry(r * 0.95, r * 1.2, 40), dirtMat);
-  base.rotation.x = Math.PI; base.position.y = -0.8 - r * 0.6;
-  g.add(top, base);
-  g.position.set(x, h, z);
-  scene.add(g);
-  return { x, z, r, y: h };
-});
-
-const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x4cc93a, roughness: 0.25, clearcoat: 0.8 });
-
-// Frutiger Aero-verden omkring øerne
-addCity(scene);
-addTrees(scene, islands);
-addFlowers(scene, islands);
-addIslandDetails(scene, islands);
-const updaters = [addGlobe(scene), addLeaves(scene, islands), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
+buildTerrain(scene, waterFx.mat);
+const colliders = addDistrict(scene, CITY, groundAt);
+addFarSkyline(scene);
+const spots = (n, minR, maxR) => Array.from({ length: n }, () => randomLandSpot(minR, maxR));
+addTrees(scene, spots(260, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
+addFlowers(scene, [...spots(5000, 0, 235), ...spots(1500, 0, 40)]);
+addRestingBubbles(scene, spots(30, 10, 200));
+const leafSpots = spots(10, 15, 120).map(([x, y, z]) => ({ x, y, z, r: 1.5 }));
+const updaters = [addGlobe(scene), addLeaves(scene, leafSpots), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
 
 // Bobler i luften
 const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.95, thickness: 0.2, roughness: 0,
   clearcoat: 1, iridescence: 1, iridescenceIOR: 1.3, transparent: true });
-const bubbles = Array.from({ length: 40 }, () => {
+const bubbles = Array.from({ length: 70 }, () => {
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.3 + Math.random() * 0.8, 24, 12), bubbleMat);
-  b.position.set((Math.random() - 0.5) * 80, -3 + Math.random() * 20, (Math.random() - 0.5) * 80);
+  b.position.set((Math.random() - 0.5) * 300, Math.random() * 25, (Math.random() - 0.5) * 300);
   b.userData.v = 0.4 + Math.random() * 0.8;
   scene.add(b);
   return b;
@@ -98,20 +75,28 @@ body.add(shine);
 player.add(body);
 scene.add(player);
 
-// Frugt: æble, appelsin, kiwi, blomme
-const fruitKinds = [0xff3b3b, 0xffa21f, 0x9bd23c, 0xa64dff];
+// Frugt spredt ud over hele verdenen
+const fruitKinds = [0xff3b3b, 0xffa21f, 0x9bd23c, 0xa64dff, 0xffe03a];
+const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x4cc93a, roughness: 0.25, clearcoat: 0.8 });
 const fruits = [];
-function spawnFruit() {
-  const is = islands[Math.floor(Math.random() * islands.length)];
-  const a = Math.random() * Math.PI * 2, d = Math.random() * (is.r - 1.2);
+const fruitGlow = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false });
+function spawnFruit(inCity) {
+  let x, y, z;
+  if (inCity) {
+    const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 50;
+    x = CITY.x + Math.cos(a) * r; z = CITY.z + Math.sin(a) * r;
+    if (colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1.5)) return spawnFruit(true);
+    y = groundAt(x, z);
+  } else [x, y, z] = randomLandSpot(8, 230);
   const f = new THREE.Group();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 16), new THREE.MeshPhysicalMaterial({
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), new THREE.MeshPhysicalMaterial({
     color: fruitKinds[Math.floor(Math.random() * fruitKinds.length)], roughness: 0.15, clearcoat: 1 }));
-  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), leafMat);
-  leaf.scale.set(1, 0.4, 2); leaf.position.set(0.1, 0.48, 0);
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), leafMat);
+  leaf.scale.set(1, 0.4, 2); leaf.position.set(0.1, 0.52, 0);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), fruitGlow);
   ball.castShadow = true;
-  f.add(ball, leaf);
-  f.position.set(is.x + Math.cos(a) * d, is.y + 1, is.z + Math.sin(a) * d);
+  f.add(ball, leaf, halo);
+  f.position.set(x, y + 1.2, z);
   f.userData.baseY = f.position.y;
   scene.add(f);
   fruits.push(f);
@@ -119,50 +104,43 @@ function spawnFruit() {
 
 // Input
 const keys = {};
-const keyMap = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump' };
+const keyMap = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
 addEventListener('keydown', (e) => { if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
 document.querySelectorAll('#touch button').forEach((b) => {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[b.dataset.k] = true; });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => { keys[b.dataset.k] = false; }));
 });
-let camYaw = 0, camPitch = 0.45, dragging = false, lastX = 0, lastY = 0;
+let camYaw = 0, camPitch = 0.35, camDist = 11, dragging = false, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
 addEventListener('pointerup', () => { dragging = false; });
 addEventListener('pointermove', (e) => {
   if (!dragging) return;
   camYaw -= (e.clientX - lastX) * 0.005;
-  camPitch = Math.min(1.2, Math.max(0.1, camPitch + (e.clientY - lastY) * 0.004));
+  camPitch = Math.min(1.2, Math.max(0.05, camPitch + (e.clientY - lastY) * 0.004));
   lastX = e.clientX; lastY = e.clientY;
 });
+renderer.domElement.addEventListener('wheel', (e) => { camDist = Math.min(30, Math.max(5, camDist + e.deltaY * 0.01)); }, { passive: true });
 
 // Spiltilstand
 const $ = (id) => document.getElementById(id);
 const vel = new THREE.Vector3();
-let score = 0, timeLeft = GAME_TIME, playing = false, onGround = false;
+const START = new THREE.Vector3(0, 0, 60);
+let score = 0, playing = false, onGround = false;
 function reset() {
   fruits.forEach((f) => scene.remove(f)); fruits.length = 0;
-  for (let i = 0; i < 14; i++) spawnFruit();
-  player.position.set(0, 2, 0); vel.set(0, 0, 0);
-  score = 0; timeLeft = GAME_TIME;
-  $('score').textContent = 0;
+  for (let i = 0; i < FRUIT_COUNT; i++) spawnFruit(i < 12);
+  player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z); vel.set(0, 0, 0);
+  score = 0; $('score').textContent = `0/${FRUIT_COUNT}`;
 }
 $('start').addEventListener('click', () => { reset(); playing = true; $('overlay').classList.add('hidden'); });
-function endGame() {
+function win() {
   playing = false;
-  $('msg').textContent = `Tiden er gået! Du samlede ${score} frugt${score === 1 ? '' : 'er'}.`;
+  $('msg').textContent = `Du fandt alle ${FRUIT_COUNT} frugter! Godt gået.`;
   $('start').textContent = 'Spil igen';
   $('overlay').classList.remove('hidden');
 }
-
-function groundBelow(p) {
-  let best = null;
-  for (const is of islands) {
-    const dx = p.x - is.x, dz = p.z - is.z;
-    if (dx * dx + dz * dz < is.r * is.r && p.y >= is.y - 0.3 && (best === null || is.y > best)) best = is.y;
-  }
-  return best;
-}
+const floorAt = (x, z) => Math.max(groundAt(x, z), WATER_Y - 0.15); // boblen flyder på vandet
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -171,10 +149,6 @@ renderer.setAnimationLoop(() => {
   const t = clock.elapsedTime;
 
   if (playing) {
-    timeLeft -= dt;
-    $('time').textContent = Math.max(0, Math.ceil(timeLeft));
-    if (timeLeft <= 0) endGame();
-
     fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
     right.set(-fwd.z, 0, fwd.x);
     move.set(0, 0, 0);
@@ -182,53 +156,75 @@ renderer.setAnimationLoop(() => {
     if (keys.back) move.sub(fwd);
     if (keys.right) move.add(right);
     if (keys.left) move.sub(right);
+    const inWater = groundAt(player.position.x, player.position.z) < WATER_Y - 0.2;
+    const speed = (keys.run ? 16 : 9) * (inWater ? 0.6 : 1);
     if (move.lengthSq() > 0) {
       move.normalize();
-      player.rotation.y = Math.atan2(move.x, move.z);
+      const target = Math.atan2(move.x, move.z);
+      let d = target - player.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+      player.rotation.y += d * Math.min(1, dt * 12);
     }
-    const accel = onGround ? 40 : 18;
-    vel.x += (move.x * 9 - vel.x) * Math.min(1, accel * dt / 9 * 2);
-    vel.z += (move.z * 9 - vel.z) * Math.min(1, accel * dt / 9 * 2);
+    const k = Math.min(1, (onGround ? 10 : 4) * dt);
+    vel.x += (move.x * speed - vel.x) * k;
+    vel.z += (move.z * speed - vel.z) * k;
     if (keys.jump && onGround) { vel.y = 12; onGround = false; }
     vel.y -= 28 * dt;
     player.position.addScaledVector(vel, dt);
 
-    const g = groundBelow(player.position);
-    const feet = player.position.y - 0.7;
-    if (g !== null && feet <= g && vel.y <= 0) { player.position.y = g + 0.7; vel.y = 0; onGround = true; }
-    else onGround = false;
-    if (player.position.y < -4) { player.position.set(0, 3, 0); vel.set(0, 0, 0); timeLeft = Math.max(0, timeLeft - 3); }
+    // kollision med tårne, kupler og springvand
+    for (const c of colliders) {
+      const dx = player.position.x - c.x, dz = player.position.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.7;
+      if (d < min && d > 0.001) { player.position.x = c.x + (dx / d) * min; player.position.z = c.z + (dz / d) * min; }
+    }
+    // verdens kant
+    const r = Math.hypot(player.position.x, player.position.z);
+    if (r > WORLD) { player.position.x *= WORLD / r; player.position.z *= WORLD / r; }
 
-    // Squash and stretch
-    const s = onGround ? 1 : 1 + Math.min(0.25, Math.abs(vel.y) * 0.02);
+    const g = floorAt(player.position.x, player.position.z);
+    if (player.position.y - 0.7 <= g && vel.y <= 0) { player.position.y = g + 0.7; vel.y = 0; onGround = true; }
+    else if (player.position.y - 0.7 > g + 0.3) onGround = false;
+    if (onGround && player.position.y - 0.7 < g) player.position.y = g + 0.7;
+
+    // squash, stretch og vippen når den går
+    const moving = Math.hypot(vel.x, vel.z) > 0.5;
+    const s = onGround ? 1 + (moving ? Math.sin(t * 14) * 0.05 : 0) : 1 + Math.min(0.25, Math.abs(vel.y) * 0.02);
     body.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    body.position.y = onGround && moving ? Math.abs(Math.sin(t * 7)) * 0.15 : 0;
 
     for (let i = fruits.length - 1; i >= 0; i--) {
-      if (fruits[i].position.distanceTo(player.position) < 1.3) {
+      if (fruits[i].position.distanceTo(player.position) < 1.6) {
         scene.remove(fruits[i]); fruits.splice(i, 1);
-        score++; $('score').textContent = score;
-        spawnFruit();
+        score++; $('score').textContent = `${score}/${FRUIT_COUNT}`;
+        if (score >= FRUIT_COUNT) win();
       }
+    }
+    // pil mod nærmeste frugt
+    let near = null, nd = Infinity;
+    for (const f of fruits) { const d = f.position.distanceTo(player.position); if (d < nd) { nd = d; near = f; } }
+    if (near) {
+      const ang = Math.atan2(near.position.x - player.position.x, near.position.z - player.position.z) - camYaw;
+      $('arrow').style.transform = `rotate(${-ang + Math.PI}rad)`;
+      $('dist').textContent = `${Math.round(nd)} m`;
     }
   }
 
-  fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.2; });
+  fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.25; });
   updaters.forEach((u) => u(dt, t));
-  bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 20) b.position.y = -3; });
+  bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
-  const camDist = 10;
-  camera.position.set(
-    player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-    player.position.y + Math.sin(camPitch) * camDist,
-    player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist);
+  // kamera der følger, men ikke går under jorden
+  const cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+  const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+  const cy = Math.max(player.position.y + Math.sin(camPitch) * camDist, floorAt(cx, cz) + 1);
+  camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
   camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
-  sun.position.set(player.position.x + 20, 40, player.position.z + 10);
+  sun.position.set(player.position.x + 30, player.position.y + 60, player.position.z + 15);
   sun.target.position.copy(player.position);
-  sun.target.updateMatrixWorld();
   composer.render();
 });
 
-player.position.set(0, 2, 0);
+player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z);
+camera.position.set(START.x, player.position.y + 5, START.z + 12);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.5, 0.92));

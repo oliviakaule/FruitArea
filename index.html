@@ -4,20 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FruitArea</title>
-    <meta name="claude:search" content="FruitArea er et lille 3D-spil i Frutiger Aero-stil. Man styrer en blank boble-figur rundt mellem svævende græsøer over vand og samler frugt, før tiden løber ud. Lys himmel, regnbueskinnende bobler og glasagtige knapper. Et 3D-platform- og samlespil i browseren." />
+    <meta name="claude:search" content="FruitArea er et 3D-udforskningsspil i Frutiger Aero-stil. Man går rundt som en blank boble-figur i en åben verden med enge, en flod med bro og en by af glastårne og samler 40 frugter. Lys himmel, regnbueskinnende bobler og glasagtige knapper. Et åben-verden samlespil i browseren." />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <div id="hud">
-      <div class="pill"><span>Frugt</span><b id="score">0</b></div>
-      <div class="pill"><span>Tid</span><b id="time">90</b></div>
+      <div class="pill"><span>Frugt</span><b id="score">0/40</b></div>
+      <div class="pill"><span>Nærmeste</span><i id="arrow">➤</i><b id="dist" class="small">–</b></div>
     </div>
     <div id="overlay">
       <div class="card">
         <h1>FruitArea</h1>
-        <p id="msg">Hop mellem øerne og saml så meget frugt som muligt på 90 sekunder.</p>
+        <p id="msg">Gå på opdagelse i en lys verden med enge, en flod og en glasby. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste.</p>
         <button id="start">Start spillet</button>
-        <p class="keys">Bevæg: WASD / piletaster · Hop: mellemrum · Kamera: træk med musen</p>
+        <p class="keys">Gå: WASD / piletaster · Løb: Shift · Hop: mellemrum · Kamera: træk med musen, zoom med hjulet</p>
       </div>
     </div>
     <div id="touch">

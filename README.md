@@ -2,13 +2,14 @@
 
 Et 3D-spil i **Frutiger Aero**-stil: blanke bobler, klar himmel, vand og frisk grøn natur.
 
-Du styrer en blank boble-figur, der hopper mellem svævende græsøer over vandet. Saml så meget frugt som muligt på 90 sekunder. Falder du i vandet, starter du forfra på midten og mister 3 sekunder.
+Du går rundt som en blank boble-figur i en åben verden med bakkede enge, en flod med en hvid bro, stier og en by af buede glastårne med kupler og springvand. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste. Boblen kan også flyde hen over floden.
 
 ## Styring
 
-- Bevæg: WASD eller piletaster
+- Gå: WASD eller piletaster
+- Løb: Shift
 - Hop: mellemrum
-- Kamera: træk med musen
+- Kamera: træk med musen, zoom med musehjulet
 - På telefon/tablet: knapperne nederst på skærmen
 
 ## Kom i gang
