@@ -202,7 +202,10 @@ function reset() {
   player.position.set(START.x, START.y + 0.8, START.z); vel.set(0, 0, 0);
   score = 0; $('score').textContent = `0/${FRUIT_COUNT}`;
 }
-$('start').addEventListener('click', () => { reset(); playing = true; $('overlay').classList.add('hidden'); });
+$('start').addEventListener('click', () => { reset(); playing = true; $('overlay').classList.add('hidden');
+  // en gave på 10.000 kr (kun én gang)
+  if (!saved.gift10k) { saved.gift10k = true; setMoney(money + 10000); setTimeout(() => toast('🎁 Du har fået en gave på 10.000 kr!'), 1500); }
+});
 function win() {
   playing = false;
   $('msg').textContent = `Du fandt alle ${FRUIT_COUNT} frugter! Godt gået.`;
