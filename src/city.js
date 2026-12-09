@@ -220,7 +220,7 @@ function bench(scene, u, v, face, place) {
   g.add(seat, back); g.position.set(x, Y, z); g.rotation.y = face; scene.add(g);
   [-0.6, 0.6].forEach((o) => { const ox = Math.cos(face) * o, oz = -Math.sin(face) * o; poi('sit', place, u + ox + Math.sin(face) * 0.15, v + oz + Math.cos(face) * 0.15, face, { seat: true }); });
 }
-function cafeTable(scene, u, v, place, building) {
+function cafeTable(scene, u, v, place, building, group = 'cafe') {
   const [x, z] = W(u, v);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 24), M.white); top.position.set(x, Y + 0.9, z);
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.25, 0.9, 12), M.white); leg.position.set(x, Y + 0.45, z);
@@ -230,10 +230,10 @@ function cafeTable(scene, u, v, place, building) {
     const su = u + Math.sin(a) * 1.25, sv = v + Math.cos(a) * 1.25;
     const [sx, sz] = W(su, sv);
     const chair = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.5, 16), M.lime); chair.position.set(sx, Y + 0.25, sz); scene.add(chair);
-    poi('sit', place, su, sv, a + Math.PI, { seat: true, building, lines: 'cafe' });
+    poi('sit', place, su, sv, a + Math.PI, { seat: true, building, lines: 'cafe', group });
   });
 }
-function shopCounter(scene, u, v, face, colors, place, building) {
+function shopCounter(scene, u, v, face, colors, place, building, extra = {}) {
   const [x, z] = W(u, v);
   const g = new THREE.Group();
   const counter = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 1.2), M.white); counter.position.y = 0.55;
@@ -249,7 +249,7 @@ function shopCounter(scene, u, v, face, colors, place, building) {
   const hw = Math.abs(Math.cos(face)) > 0.5 ? 2.1 : 0.7, hd = Math.abs(Math.cos(face)) > 0.5 ? 0.7 : 2.1;
   boxCol(x, z, hw, hd);
   // kunden står foran disken og kigger på den
-  poi('shop', place, u + Math.sin(face) * 1.6, v + Math.cos(face) * 1.6, face + Math.PI, { building });
+  poi('shop', place, u + Math.sin(face) * 1.6, v + Math.cos(face) * 1.6, face + Math.PI, { building, ...extra });
 }
 function fruitStall(scene, u, v, place) {
   const [x, z] = W(u, v);
@@ -411,6 +411,7 @@ function buildBlocks(scene) {
   }
   fruitStall(scene, -12, 12, 'frugtboden'); fruitStall(scene, 12, 12, 'frugtboden');
   bench(scene, -4, 14.5, Math.PI, 'pladsen'); bench(scene, 4, 14.5, Math.PI, 'pladsen');
+  pois.forEach((p) => { if (p.place === 'frugtboden') p.counter = { item: 'food', group: 'plaza', what: 'et æble' }; if (p.place === 'pladsen' && p.seat) p.group = 'plaza'; });
   plantPot(scene, -14, -14); plantPot(scene, 14, -14); plantPot(scene, -15, 3); plantPot(scene, 15, 3);
   { const s = makeScreen(5, 2.8, 3); const [x, z] = W(-15, -5); s.position.set(x, Y + 3.5, z); scene.add(s);
     box(scene, M.white, x - 2.6, Y + 1.8, z - 0.1, 0.3, 3.6, 0.3); box(scene, M.white, x + 2.6, Y + 1.8, z - 0.1, 0.3, 3.6, 0.3); }
@@ -422,13 +423,16 @@ function buildBlocks(scene) {
   {
     const shopCols = [[0xff4fa3, 0xffffff, 0xa45cff], [0x1e8fff, 0x5fd3ff, 0xffffff], [0x37d43a, 0xffd21e, 0xff8a1e], [0xff3b3b, 0xffa21f, 0x9bd23c]];
     shopCounter(scene, -11, -61.5, 0, shopCols[0], 'Boblemallen', 'mall');
-    shopCounter(scene, 0, -61.5, 0, shopCols[1], 'Boblemallen', 'mall');
+    shopCounter(scene, 0, -61.5, 0, [0xff9ad0, 0xfff2b0, 0x9fe8ff, 0xffffff], 'isbaren', 'mall', { counter: { item: 'ice', group: 'mall', what: 'en is' } });
+    { const s = signMesh('Isbar'); const [x, z] = W(0, -60.6); s.position.set(x, Y + 2.2, z); s.scale.setScalar(0.5); scene.add(s); }
     shopCounter(scene, 11, -61.5, 0, shopCols[2], 'Boblemallen', 'mall');
     shopCounter(scene, -15, -48, Math.PI / 2, shopCols[3], 'Boblemallen', 'mall');
     shopCounter(scene, 15, -48, -Math.PI / 2, shopCols[0], 'Boblemallen', 'mall');
     fruitStall(scene, 9, -42, 'frugtboden i mallen');
     poi('shop', 'frugtboden i mallen', 9, -42 + 2.6, Math.PI, { building: 'mall' });
-    pois.filter((p) => p.place === 'frugtboden i mallen').forEach((p) => { p.building = 'mall'; });
+    pois.filter((p) => p.place === 'frugtboden i mallen').forEach((p) => { p.building = 'mall'; p.counter = { item: 'food', group: 'mall', what: 'et æble' }; });
+    // food court
+    [[0, -55], [5, -55], [0, -50.5], [5, -50.5]].forEach(([u, v]) => cafeTable(scene, u, v, 'food courten', 'mall', 'mall'));
     // akvarie-globus med fisk
     const [ax, az] = W(-6, -46);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.2, 32), M.white); ped.position.set(ax, Y + 0.6, az);
@@ -452,7 +456,7 @@ function buildBlocks(scene) {
       const b = new THREE.Mesh(new THREE.SphereGeometry(rand(0.4, 1), 24, 12), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, roughness: 0, iridescence: 1, thickness: 0.1, transparent: true }));
       b.position.set(bx, Y + rand(6, 11), bz); scene.add(b);
     }
-    plantPot(scene, -15, -38.5, 0.9); plantPot(scene, 15, -38.5, 0.9); plantPot(scene, 4, -54, 0.9);
+    plantPot(scene, -15, -38.5, 0.9); plantPot(scene, 15, -38.5, 0.9); plantPot(scene, 12.5, -54, 0.8);
     [[-10, -40], [-6.5, -40]].forEach(([u, v]) => { const [x, z] = W(u, v); box(scene, M.white, x, Y + 0.35, z, 2.4, 0.7, 1); box(scene, new THREE.MeshPhysicalMaterial({ color: 0x5fd3ff, roughness: 0.3, clearcoat: 0.5 }), x, Y + 0.85, z - 0.35, 2.4, 0.6, 0.3); boxCol(x, z, 1.2, 0.5);
       poi('sit', 'Boblemallen', u - 0.5, v + 0.1, 0, { seat: true, building: 'mall' }); poi('sit', 'Boblemallen', u + 0.5, v + 0.1, 0, { seat: true, building: 'mall' }); });
     const [mx, mz] = W(0, -50);
@@ -502,7 +506,7 @@ function buildBlocks(scene) {
     const [cx, cz] = W(-62, 0);
     box(scene, M.white, cx, Y + 0.6, cz, 1.4, 1.2, 8); box(scene, M.lime, cx + 0.05, Y + 1.15, cz, 1.45, 0.15, 8.05, false); boxCol(cx, cz, 0.7, 4);
     const machine = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.6), new THREE.MeshPhysicalMaterial({ color: 0xc0d8e8, metalness: 0.9, roughness: 0.1 })); machine.position.set(cx, Y + 1.55, cz - 2); scene.add(machine);
-    poi('shop', 'caféen', -62 + 1.6, -1, -Math.PI / 2, { building: 'cafe' }); poi('shop', 'caféen', -62 + 1.6, 2, -Math.PI / 2, { building: 'cafe' });
+    poi('shop', 'caféen', -62 + 1.6, -1, -Math.PI / 2, { building: 'cafe', counter: { item: 'cup', group: 'cafe', what: 'en kakao' } }); poi('shop', 'caféen', -62 + 1.6, 2, -Math.PI / 2, { building: 'cafe', counter: { item: 'food', group: 'cafe', what: 'en jordbærmuffin' } });
     poi('work', 'caféen', -62 - 1.2, 0, Math.PI / 2, { building: 'cafe' });
     [[-56, -4], [-56, 4], [-51, -4], [-51, 4]].forEach(([u, v]) => cafeTable(scene, u, v, 'caféen', 'cafe'));
     // terrasse med parasoller ud mod pladsen
@@ -535,30 +539,170 @@ function buildBlocks(scene) {
   skybridge(scene, t1, t2, 28);
   bandedBuilding(scene, 50, -58, 30, 14, 7);
   tower(scene, 58, -36, 10, 10, 70, { round: true });
-  tower(scene, -62, 38, 10, 10, 46); tower(scene, -40, 60, 11, 11, 64); tower(scene, -40, 38, 8, 8, 34, { round: true });
+  apartments(scene);
   const t3 = tower(scene, 60, 58, 13, 13, 96), t4 = tower(scene, 40, 40, 10, 10, 52, { garden: true });
   skybridge(scene, t3, t4, 36);
   // skærme på nogle tårnfacader
-  [[-60, -52.8, 0], [60, 50.2, Math.PI], [-62, 32.8, Math.PI]].forEach(([u, v, r], i) => { const s = makeScreen(9, 4, i * 2); const [x, z] = W(u, v); s.position.set(x, Y + 9, z); s.rotation.y = r === 0 ? 0 : Math.PI; scene.add(s); });
+  [[-60, -52.8, 0], [60, 50.2, Math.PI]].forEach(([u, v, r], i) => { const s = makeScreen(9, 4, i * 2); const [x, z] = W(u, v); s.position.set(x, Y + 9, z); s.rotation.y = r === 0 ? 0 : Math.PI; scene.add(s); });
 }
 const fishes = [];
 
 // ---------- Busstoppesteder ----------
+// Læskure. De fire første er rigtige stoppesteder på buslinjen (lokale koordinater for kørebanen og læskuret).
+export const BUS_STOPS = [];
+function shelter(scene, u, v, face, i, name) {
+  const [x, z] = W(u, v);
+  const g = new THREE.Group();
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, 1.8), M.white); roof.position.y = 2.7;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 0.1), M.glass); back.position.set(0, 1.4, -0.8);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 0.5), M.lime); seat.position.set(0, 0.55, -0.5);
+  [-2.1, 2.1].forEach((px) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, 0.15), M.white); p.position.set(px, 1.35, -0.8); g.add(p); });
+  const scr = makeScreen(1.6, 2.2, i + 1); scr.position.set(2.5, 1.4, 0); scr.rotation.y = Math.PI / 2;
+  g.add(roof, back, seat, scr);
+  if (name) {
+    const sign = signMesh(name); sign.scale.setScalar(0.55); sign.position.set(0, 3.2, 0); g.add(sign);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3), M.white); pole.position.set(-2.8, 1.5, 0.6);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 24), M.lime); disc.rotation.x = Math.PI / 2; disc.position.set(-2.8, 3, 0.6);
+    g.add(pole, disc);
+  }
+  g.position.set(x, Y, z); g.rotation.y = face; scene.add(g);
+  const fx = Math.sin(face), fz = Math.cos(face);
+  poi('wait', name ? `stoppestedet ${name}` : 'busstoppestedet', u + fx * 0.6 - fz * 0.8, v + fz * 0.6 + fx * 0.8, face);
+  poi('sit', name ? `stoppestedet ${name}` : 'busstoppestedet', u - fx * 0.3 + fz * 0.8, v - fz * 0.3 - fx * 0.8, face, { seat: true, lines: 'bus' });
+  boxCol(x - fx * 0.8, z - fz * 0.8, Math.abs(fz) * 2.2 + 0.15, Math.abs(fx) * 2.2 + 0.15);
+  return [x + fx * 1.6, z + fz * 1.6];
+}
 function busStops(scene) {
-  [[-19, -40, -Math.PI / 2], [19, 38, Math.PI / 2], [-40, 19, 0], [40, -19, Math.PI]].forEach(([u, v, face], i) => {
-    const [x, z] = W(u, v);
-    const g = new THREE.Group();
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, 1.8), M.white); roof.position.y = 2.7;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 0.1), M.glass); back.position.set(0, 1.4, -0.8);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 0.5), M.lime); seat.position.set(0, 0.55, -0.5);
-    [-2.1, 2.1].forEach((px) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, 0.15), M.white); p.position.set(px, 1.35, -0.8); g.add(p); });
-    const scr = makeScreen(1.6, 2.2, i + 1); scr.position.set(2.5, 1.4, 0); scr.rotation.y = Math.PI / 2;
-    g.add(roof, back, seat, scr); g.position.set(x, Y, z); g.rotation.y = face; scene.add(g);
-    const fx = Math.sin(face), fz = Math.cos(face);
-    poi('wait', 'busstoppestedet', u + fx * 0.6 - fz * 0.8, v + fz * 0.6 + fx * 0.8, face);
-    poi('sit', 'busstoppestedet', u - fx * 0.3 + fz * 0.8, v - fz * 0.3 - fx * 0.8, face, { seat: true, lines: 'bus' });
-    boxCol(x - fx * 0.8, z - fz * 0.8, Math.abs(fz) * 2.2 + 0.15, Math.abs(fx) * 2.2 + 0.15);
+  [[-19, -40, -Math.PI / 2], [19, 38, Math.PI / 2], [-40, 19, 0], [40, -19, Math.PI]].forEach(([u, v, face], i) => shelter(scene, u, v, face, i));
+  [['Pladsen', [-7, 26.9], [-7, 31, Math.PI]], ['Stranden', [146.9, 3], [151.5, 3, -Math.PI / 2]],
+    ['Boblemallen', [-6.5, -26.9], [-6.5, -30.5, 0]], ['Caféen', [-76.9, 14.5], [-81, 14.5, Math.PI / 2]]].forEach(([name, lane, [u, v, face]], i) => {
+    const walk = shelter(scene, u, v, face, i + 4, name);
+    BUS_STOPS.push({ name, lane: W(...lane), walk });
   });
+}
+// Veje uden for byen, ud til stranden
+function outerRoads(scene) {
+  const strips = [[125, 25, 50, 8], [125, -25, 50, 8], [145, 0, 8, 58]];
+  strips.forEach(([u, v, w, d]) => { const [x, z] = W(u, v); const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), M.road); r.rotation.x = -Math.PI / 2; r.position.set(x, Y + 0.035, z); r.receiveShadow = true; scene.add(r); });
+  const dash = [], at = (u, v, w, d) => { const [x, z] = W(u, v); dash.push(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, Y + 0.045, z)); };
+  for (let k = 102; k < 142; k += 5) { at(k, 25, 2, 0.15); at(k, -25, 2, 0.15); }
+  for (let k = -20; k < 21; k += 5) at(145, k, 0.15, 2);
+  scene.add(new THREE.Mesh(mergeGeometries(dash), M.paint));
+}
+
+// Samler mange små møbler i få meshes (færre draw calls = mindre lag)
+function batcher() {
+  const groups = new Map();
+  const add = (mat, geo) => { if (!groups.has(mat)) groups.set(mat, []); groups.get(mat).push(geo.index ? geo : geo); return geo; };
+  return {
+    add,
+    box: (mat, u, y, v, w, h, d, rot = 0) => { const [x, z] = W(u, v); return add(mat, new THREE.BoxGeometry(w, h, d).rotateY(rot).translate(x, Y + y, z)); },
+    cyl: (mat, u, y, v, r1, r2, h, seg = 20) => { const [x, z] = W(u, v); return add(mat, new THREE.CylinderGeometry(r1, r2, h, seg).translate(x, Y + y, z)); },
+    ball: (mat, u, y, v, r, sx = 1, sy = 1, sz = 1) => { const [x, z] = W(u, v); return add(mat, new THREE.SphereGeometry(r, 16, 10).scale(sx, sy, sz).translate(x, Y + y, z)); },
+    flush(scene, shadow = true) {
+      for (const [mat, list] of groups) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); }
+      groups.clear();
+    },
+  };
+}
+
+// ---------- Lejlighedshuset "Boblehusene" ----------
+// Stueetagen kan man gå ind i: en gang i midten og fire lejligheder (stue, køkken, soveværelse, spillerum).
+function apartments(scene) {
+  const U = -50, V = 50, w = 32, d = 26, h = 4.2;
+  hollow(scene, { id: 'apt', name: 'Boblehusene', u: U, v: V, w, d, h, door: 'n', doorW: 4 });
+  const B = batcher();
+  const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.25, clearcoat: 0.6, ...extra });
+  const blue = C(0x5fd3ff), pink = C(0xff8ac8), yellow = C(0xffd21e), orange = C(0xff8a1e), purple = C(0xa45cff), black = C(0x223040), steel = C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 });
+  // indervægge med døråbninger
+  const wall = (u0, v0, u1, v1) => {
+    const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, lw = Math.max(0.2, Math.abs(u1 - u0)), ld = Math.max(0.2, Math.abs(v1 - v0));
+    B.box(M.white, cu, 1.5, cv, lw, 3, ld); B.box(M.lime, cu, 3.05, cv, lw + 0.02, 0.12, ld + 0.02);
+    const [x, z] = W(cu, cv); boxCol(x, z, lw / 2, ld / 2);
+  };
+  [-52, -48].forEach((cu) => { wall(cu, 37.2, cu, 42); wall(cu, 45, cu, 55); wall(cu, 58, cu, 62.8); });
+  wall(-65.8, 50, -52, 50); wall(-48, 50, -34.2, 50);
+  const room = (side, row) => [[U, row ? 56.5 : 43.5], [U + side * 4, row ? 56.5 : 43.5]];
+  const home = (act, u, v, face, room, extra = {}) => poi('home', 'lejligheden', u, v, face, { building: 'apt', act, via: room.map(([a, b]) => W(a, b)), ...extra });
+
+  // Stue (nordvest): sofa, tv, sofabord, reol, tæppe og lampe
+  { const R = room(-1, 0);
+    const tv = makeScreen(3, 1.7, 2); const [tx, tz] = W(-65.6, 43.5); tv.position.set(tx, Y + 1.7, tz); tv.rotation.y = Math.PI / 2; scene.add(tv);
+    B.box(M.white, -65.3, 0.3, 43.5, 0.6, 0.6, 3.2);
+    B.box(M.white, -57.8, 0.25, 43.5, 1.1, 0.5, 4.2); B.box(blue, -57.8, 0.6, 43.5, 1.0, 0.2, 4.0); B.box(blue, -57.2, 0.95, 43.5, 0.3, 0.9, 4.2);
+    B.box(yellow, -57.5, 0.95, 41.9, 0.25, 0.5, 0.6, 0.3); B.box(pink, -57.5, 0.95, 45.1, 0.25, 0.5, 0.6, -0.3);
+    boxCol(...W(-57.6, 43.5), 0.6, 2.1);
+    B.cyl(M.white, -61.5, 0.45, 43.5, 0.8, 0.8, 0.08, 28); B.cyl(M.white, -61.5, 0.22, 43.5, 0.1, 0.3, 0.45); B.ball(C(0xff3b3b), -61.3, 0.58, 43.3, 0.12); B.ball(C(0x9bd23c), -61.6, 0.58, 43.7, 0.12);
+    { const [x, z] = W(-61.5, 43.5); const rug = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), C(0x9fe8ff)); rug.rotation.x = -Math.PI / 2; rug.position.set(x, Y + 0.07, z); scene.add(rug); }
+    B.box(M.white, -59, 1.1, 49.6, 4, 2.2, 0.5);
+    for (let k = 0; k < 14; k++) B.box(pick([blue, pink, yellow, orange, purple, M.lime]), -60.7 + k * 0.25, 0.55 + Math.floor(k / 7) * 0.9 - 0.25, 49.35, 0.18, 0.5 + rand(0, 0.2), 0.35);
+    B.cyl(M.white, -54, 0.9, 39, 0.04, 0.2, 1.8); B.ball(C(0xffffff, { emissive: 0xfff6d0, emissiveIntensity: 1 }), -54, 1.9, 39, 0.35);
+    plantPot(scene, -64.6, 48.4, 0.55);
+    home('tv', -58.2, 42.5, -Math.PI / 2, R, { seat: true }); home('tv', -58.2, 44.5, -Math.PI / 2, R, { seat: true });
+  }
+  // Køkken og spisestue (nordøst)
+  { const R = room(1, 0);
+    B.box(M.white, -35.3, 0.5, 44, 1.2, 1, 8); B.box(M.lime, -35.3, 1.03, 44, 1.24, 0.06, 8.04);
+    B.box(black, -35.3, 1.07, 45, 0.9, 0.03, 1.5); [[44.6], [45.4]].forEach(([v]) => B.cyl(C(0xff6040, { emissive: 0xff3010, emissiveIntensity: 0.6 }), -35.3, 1.1, v, 0.22, 0.22, 0.02));
+    B.cyl(steel, -35.1, 1.2, 45.4, 0.25, 0.22, 0.3); B.box(steel, -35.4, 1.12, 42.2, 0.6, 0.1, 0.8);
+    B.box(M.white, -35.4, 2.4, 44, 0.8, 0.8, 8); B.box(blue, -35.85, 2.4, 44, 0.05, 0.6, 7.8);
+    B.box(M.white, -35.4, 1.1, 38.4, 1.1, 2.2, 1.1); B.box(steel, -35.95, 1.3, 38.4, 0.05, 0.8, 0.06);
+    boxCol(...W(-35.3, 42.9), 0.7, 5.6);
+    B.box(M.white, -42, 0.85, 44, 2.6, 0.08, 1.4); [[-43.1, 43.5], [-40.9, 43.5], [-43.1, 44.5], [-40.9, 44.5]].forEach(([u, v]) => B.cyl(M.white, u, 0.42, v, 0.05, 0.05, 0.84, 8));
+    B.cyl(C(0xffffff, { transmission: 0 }), -42, 0.95, 44, 0.3, 0.2, 0.12); B.ball(C(0xffa21f), -42.1, 1.05, 43.9, 0.1); B.ball(C(0x9bd23c), -41.9, 1.05, 44.1, 0.1);
+    boxCol(...W(-42, 44), 1.3, 0.7);
+    [[-42.6, 42.7, 0], [-41.4, 42.7, 0], [-42.6, 45.3, Math.PI], [-41.4, 45.3, Math.PI]].forEach(([u, v, f]) => { B.cyl(M.lime, u, 0.25, v, 0.28, 0.24, 0.5); home('eat', u, v, f, R, { seat: true }); });
+    home('cook', -36.6, 45, Math.PI / 2, R);
+    plantPot(scene, -46.5, 38.6, 0.5);
+  }
+  // Soveværelse (sydvest)
+  { const R = room(-1, 1);
+    B.box(M.white, -64.2, 0.25, 57, 2.6, 0.5, 2); B.box(C(0xffffff), -64.2, 0.6, 57, 2.5, 0.2, 1.9); B.box(blue, -63.8, 0.73, 57, 1.7, 0.08, 1.95);
+    B.box(M.white, -65.45, 0.9, 57, 0.15, 1.3, 2.1); B.ball(C(0xffffff), -64.9, 0.8, 56.5, 0.32, 1, 0.45, 1.2); B.ball(C(0xffffff), -64.9, 0.8, 57.5, 0.32, 1, 0.45, 1.2);
+    boxCol(...W(-64.2, 57), 1.3, 1);
+    B.box(M.white, -65.2, 0.3, 54.8, 0.7, 0.6, 0.7); B.cyl(C(0xffffff, { emissive: 0xfff0c0, emissiveIntensity: 1 }), -65.2, 0.85, 54.8, 0.12, 0.25, 0.4);
+    B.box(M.white, -58, 1.2, 62.3, 3.4, 2.4, 0.9); B.box(M.lime, -58, 1.2, 61.84, 0.06, 2.2, 0.04); B.box(pink, -58.9, 1.2, 61.83, 1.5, 2.2, 0.03); B.box(blue, -57.1, 1.2, 61.83, 1.5, 2.2, 0.03);
+    boxCol(...W(-58, 62.3), 1.7, 0.45);
+    B.cyl(yellow, -55, 0.3, 59.5, 0.5, 0.45, 0.6); B.box(yellow, -55, 0.8, 60.0, 1, 0.6, 0.15);
+    { const [x, z] = W(-60, 56); const rug = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.2), C(0xffc8e6)); rug.rotation.x = -Math.PI / 2; rug.position.set(x, Y + 0.07, z); scene.add(rug); }
+    home('sleep', -64.0, 57, Math.PI / 2, R, { seat: true, lie: true, lieH: 0.75 });
+    home('phone', -55, 59.4, Math.PI, R, { seat: true });
+  }
+  // Spillerum (sydøst): stor skærm, sækkestole og en arkademaskine
+  { const R = room(1, 1);
+    const scr = makeScreen(4, 2.2, 4); const [sx, sz] = W(-34.5, 56.5); scr.position.set(sx, Y + 1.9, sz); scr.rotation.y = -Math.PI / 2; scene.add(scr);
+    B.box(M.white, -35, 0.35, 56.5, 0.8, 0.7, 3); B.box(black, -35, 0.75, 55.6, 0.5, 0.1, 0.3);
+    [[-39, 55.4, purple], [-39, 57.6, orange]].forEach(([u, v, mat]) => { B.ball(mat, u, 0.35, v, 0.75, 1, 0.55, 1); home('game', u, v, Math.PI / 2, R, { seat: true }); });
+    B.box(purple, -46.6, 0.95, 61.9, 1.1, 1.9, 0.9); B.box(black, -46.6, 1.45, 61.43, 0.8, 0.6, 0.03); B.box(M.lime, -46.6, 1.0, 61.3, 0.9, 0.06, 0.3);
+    boxCol(...W(-46.6, 61.9), 0.55, 0.45);
+    home('arcade', -46.6, 60.6, 0, R);
+    for (let k = 0; k < 5; k++) B.ball(C(0xffffff, { emissive: pick([0xff8ac8, 0x5fd3ff, 0x9be83a]), emissiveIntensity: 0.8 }), -44 + k * 2, 3.4, 52 + (k % 2) * 6, 0.3);
+  }
+  // gangen
+  plantPot(scene, -50, 61.8, 0.6); B.box(M.lime, -51.85, 1.6, 39.5, 0.05, 0.8, 1.4);
+  B.flush(scene);
+
+  // Etager ovenpå: glasfacade, hvide etagedæk og altaner med plantekasser
+  const floors = 8, fh = 3.4, base = h + 0.6;
+  const [cx, cz] = W(U, V);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w - 2, floors * fh, d - 2), facadeMat(w, floors * fh));
+  body.position.set(cx, Y + base + (floors * fh) / 2, cz); body.castShadow = true; scene.add(body);
+  const A = batcher();
+  for (let f = 1; f <= floors; f++) {
+    const y = base + f * fh;
+    A.box(M.white, U, y - 0.15, V, w - 1.2, 0.3, d - 1.2);
+    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const u = U - 11.25 + k * 7.5, v = V + side * (d / 2 - 1 + 0.8);
+      A.box(M.white, u, y - fh + 0.15, v, 5, 0.3, 1.6); A.box(M.glass, u, y - fh + 0.8, v + side * 0.78, 5, 1, 0.06); A.box(M.lime, u, y - fh + 1.33, v + side * 0.78, 5.04, 0.08, 0.1);
+      if ((f + k) % 2) A.box(M.leaf, u - 1.6, y - fh + 0.5, v, 1.2, 0.4, 0.4); else A.ball(pick([M.leaf, M.lime]), u + 1.8, y - fh + 0.7, v, 0.4);
+    }
+  }
+  const top = base + floors * fh;
+  A.box(M.white, U, top + 0.3, V, w, 0.6, d); A.box(M.grass, U, top + 0.7, V, w - 2, 0.2, d - 2);
+  A.box(M.water, U + 6, top + 0.82, V, 8, 0.1, 5); A.box(M.white, U + 6, top + 0.8, V, 8.6, 0.15, 5.6);
+  for (let k = 0; k < 9; k++) A.ball(M.leaf, U - 12 + rand(0, 12), top + 1.4, V + rand(-10, 10), rand(0.6, 1.2));
+  A.flush(scene);
+  { const [x, z] = W(U - 4, V - 6); const um = new THREE.Mesh(new THREE.ConeGeometry(2, 0.7, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xff8ac8, side: THREE.DoubleSide })); um.position.set(x, Y + top + 3, z); scene.add(um); }
 }
 
 // ---------- Biler ----------
@@ -577,9 +721,22 @@ function makeCar(color) {
   return car;
 }
 
-// ---------- Monorail rundt om byen ----------
+// ---------- Monorail rundt om byen, med fire stationer ----------
+export const TRACK_R = CITY.half - 6, TRACK_H = 10, TRAIN_PER = TRACK_R * 8, CAR_GAP = 9.2;
+export const trainState = { s: 0 };   // hvor toget er (styres af transit.js)
+export function trackPos(s) {
+  const R = TRACK_R; s = ((s % TRAIN_PER) + TRAIN_PER) % TRAIN_PER;
+  let u, v, ang;
+  if (s < 2 * R) { u = -R + s; v = -R; ang = Math.PI / 2; }
+  else if ((s -= 2 * R) < 2 * R) { u = R; v = -R + s; ang = 0; }
+  else if ((s -= 2 * R) < 2 * R) { u = R - s; v = R; ang = -Math.PI / 2; }
+  else { s -= 2 * R; u = -R; v = R - s; ang = Math.PI; }
+  const [x, z] = W(u, v);
+  return { x, z, ang, ix: -Math.cos(ang), iz: Math.sin(ang) };  // ix/iz peger ind mod byen
+}
+export const STATIONS = [];
 function monorail(scene) {
-  const R = CITY.half - 6, H = 10;
+  const R = TRACK_R, H = TRACK_H;
   [[0, -R, R * 2, 'x'], [0, R, R * 2, 'x'], [-R, 0, R * 2, 'z'], [R, 0, R * 2, 'z']].forEach(([u, v, len, ax]) => {
     const [x, z] = W(u, v);
     box(scene, M.white, x, Y + H, z, ax === 'x' ? len + 2 : 1.6, 1, ax === 'x' ? 1.6 : len + 2);
@@ -591,6 +748,30 @@ function monorail(scene) {
   const m4 = new THREE.Matrix4();
   pillars.forEach(([u, v], i) => { const [x, z] = W(u, v); m4.makeTranslation(x, Y + H / 2, z); pm.setMatrixAt(i, m4); circCol(x, z, 0.9); });
   scene.add(pm);
+  // stationer midt på hver side: perron, glaselevator og en grøn ring på jorden hvor man stiger på
+  const B = batcher();
+  ['Nord', 'Øst', 'Syd', 'Vest'].forEach((name, i) => {
+    const s = (2 * i + 1) * R, p = trackPos(s), along = [Math.sin(p.ang), Math.cos(p.ang)];
+    const at = (o, a = 0) => [p.x + p.ix * o + along[0] * a, p.z + p.iz * o + along[1] * a];
+    const rotY = p.ang;
+    const pl = at(2.6); B.add(M.white, new THREE.BoxGeometry(3, 0.4, 16).rotateY(rotY).translate(pl[0], Y + H + 0.3, pl[1]));
+    const ed = at(1.2); B.add(M.lime, new THREE.BoxGeometry(0.2, 0.1, 16).rotateY(rotY).translate(ed[0], Y + H + 0.55, ed[1]));
+    const cr = at(3.6); B.add(M.white, new THREE.BoxGeometry(3.4, 0.2, 14).rotateY(rotY).translate(cr[0], Y + H + 4.2, cr[1]));
+    [-6, 0, 6].forEach((a) => { const c = at(3.9, a); B.add(M.white, new THREE.CylinderGeometry(0.12, 0.12, 3.9, 10).translate(c[0], Y + H + 2.3, c[1])); });
+    const gb = at(4.1); B.add(M.glass, new THREE.BoxGeometry(0.1, 3.6, 14).rotateY(rotY).translate(gb[0], Y + H + 2.3, gb[1]));
+    // elevatortårn
+    const el = at(5.6); B.add(M.glass, new THREE.CylinderGeometry(1.3, 1.3, H + 4.4, 24, 1, true).translate(el[0], Y + (H + 4.4) / 2, el[1]));
+    B.add(M.white, new THREE.CylinderGeometry(1.5, 1.5, 0.4, 24).translate(el[0], Y + H + 4.5, el[1]));
+    B.add(M.white, new THREE.CylinderGeometry(1.5, 1.5, 0.3, 24).translate(el[0], Y + 0.15, el[1]));
+    const ring = at(8.2);
+    const mk = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 32), M.lime); mk.rotation.x = -Math.PI / 2; mk.position.set(ring[0], Y + 0.06, ring[1]); scene.add(mk);
+    const sign = signMesh(`Station ${name}`); sign.position.set(el[0], Y + 3.6, el[1]); sign.rotation.y = Math.atan2(p.ix, p.iz); sign.position.x += p.ix * 1.4; sign.position.z += p.iz * 1.4; scene.add(sign);
+    circCol(el[0], el[1], 1.4);
+    STATIONS.push({ name, s, ground: ring });
+    const [gu, gv] = [ring[0] - CITY.x, ring[1] - CITY.z];
+    poi('wait', `station ${name}`, gu + along[0] * 2, gv + along[1] * 2, Math.atan2(-p.ix, -p.iz));
+  });
+  B.flush(scene, false);
   const train = Array.from({ length: 3 }, (_, i) => {
     const g = new THREE.Group();
     const b = new THREE.Mesh(new THREE.CapsuleGeometry(1.4, 6, 8, 20), new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, roughness: 0.1, clearcoat: 1 }));
@@ -598,27 +779,20 @@ function monorail(scene) {
     const win = new THREE.Mesh(new THREE.CapsuleGeometry(1.42, 5.4, 6, 20), new THREE.MeshPhysicalMaterial({ color: 0x5fb8f5, roughness: 0, metalness: 0.5, clearcoat: 1 }));
     win.rotation.x = Math.PI / 2; win.scale.set(1.01, 1.01, 0.35); win.position.y = 0.45;
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.2, 8.4), M.lime); stripe.position.y = -0.45;
-    g.add(b, win, stripe); g.userData.dyn = true; scene.add(g); return { g, off: i * 9.2 };
+    g.add(b, win, stripe); g.userData.dyn = true; scene.add(g); return { g, off: i * CAR_GAP };
   });
-  const per = R * 8;
-  return (t) => {
-    const s0 = (t * 14) % per;
-    train.forEach(({ g, off }) => {
-      let s = (s0 - off + per) % per; let u, v, ang;
-      if (s < 2 * R) { u = -R + s; v = -R; ang = Math.PI / 2; }
-      else if ((s -= 2 * R) < 2 * R) { u = R; v = -R + s; ang = 0; }
-      else if ((s -= 2 * R) < 2 * R) { u = R - s; v = R; ang = -Math.PI / 2; }
-      else { s -= 2 * R; u = -R; v = R - s; ang = Math.PI; }
-      const [x, z] = W(u, v); g.position.set(x, Y + H + 2.2, z); g.rotation.y = ang;
-    });
+  return () => {
+    train.forEach(({ g, off }) => { const p = trackPos(trainState.s - off); g.position.set(p.x, Y + H + 2.2, p.z); g.rotation.y = p.ang; });
   };
 }
+export const blockers = [];  // busser, som bilerne holder tilbage for
 
 // ---------- Byg det hele ----------
 export function buildCity(scene) {
   buildStreets(scene);
   buildBlocks(scene);
   busStops(scene);
+  outerRoads(scene);
   const train = monorail(scene);
   // biler: hver bil kører ad én vej og kommer ind fra den anden side
   const cars = [];
@@ -633,7 +807,7 @@ export function buildCity(scene) {
     for (const c of cars) {
       const [px, pz] = c.axis === 'z' ? [c.lane, c.s + c.dir * 4] : [c.s + c.dir * 4, c.lane];
       const [wx, wz] = W(px, pz);
-      let blocked = Math.hypot(player.position.x - wx, player.position.z - wz) < 3;
+      let blocked = Math.hypot(player.position.x - wx, player.position.z - wz) < 3 || blockers.some((b) => Math.hypot(b.position.x - wx, b.position.z - wz) < 6);
       if (!blocked) for (const o of cars) if (o !== c && o.axis === c.axis && o.lane === c.lane && (o.s - c.s) * c.dir > 0 && (o.s - c.s) * c.dir < 7) { blocked = true; break; }
       if (!blocked) c.s += c.dir * c.speed * dt;
       if (c.s > CITY.half + 2) c.s = -CITY.half - 2; if (c.s < -CITY.half - 2) c.s = CITY.half + 2;
@@ -641,9 +815,9 @@ export function buildCity(scene) {
       c.car.position.set(x, Y + 0.04, z);
       c.car.rotation.y = c.axis === 'z' ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
       const d = Math.hypot(player.position.x - x, player.position.z - z);
-      if (d < 2.2 && d > 0.01) { const k = (2.2 - d) / d; player.position.x += (player.position.x - x) * k; player.position.z += (player.position.z - z) * k; }
+      if (d < 2.2 && d > 0.01 && !player.userData.riding) { const k = (2.2 - d) / d; player.position.x += (player.position.x - x) * k; player.position.z += (player.position.z - z) * k; }
     }
-    train(t);
+    train();
     fishes.forEach((f) => { const a = t * f.sp + f.ph; f.fish.position.set(f.c.x + Math.cos(a) * f.r, f.c.y + f.y + Math.sin(t + f.ph) * 0.2, f.c.z + Math.sin(a) * f.r); f.fish.rotation.y = -a + (f.sp > 0 ? 0 : Math.PI); });
     adClock += dt; if (adClock > 0.25) { adClock = 0; let n = 0; for (const s of screens) { s.obj.getWorldPosition(_sp); if (_sp.distanceToSquared(player.position) < 3600 && n < 6) { s.draw(t); n++; } } }
   };

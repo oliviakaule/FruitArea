@@ -15,6 +15,16 @@ const shineGeo = new THREE.SphereGeometry(0.2, 12, 8);
 const armGeo = new THREE.CapsuleGeometry(0.13, 0.35, 4, 8);
 const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
 
+const phoneGeo = new THREE.BoxGeometry(0.16, 0.03, 0.28);
+const phoneMat = [0, 0, 0, 0, 0, 0].map((_, i) => new THREE.MeshStandardMaterial(i === 2 ? { color: 0x8fe0ff, emissive: 0x5fd3ff, emissiveIntensity: 1.2 } : { color: 0xe8f0f8, metalness: 0.6, roughness: 0.2 }));
+const cupGeo = new THREE.CylinderGeometry(0.09, 0.07, 0.2, 12);
+const cupMat = new THREE.MeshPhysicalMaterial({ color: 0x9be83a, roughness: 0.2, clearcoat: 1 });
+const foodGeo = new THREE.SphereGeometry(0.11, 12, 8);
+const foodMat = new THREE.MeshPhysicalMaterial({ color: 0xff3b3b, roughness: 0.15, clearcoat: 1 });
+const coneGeo = new THREE.ConeGeometry(0.07, 0.22, 10); const coneMat = new THREE.MeshStandardMaterial({ color: 0xe8c07a });
+const scoopGeo = new THREE.SphereGeometry(0.09, 12, 8); const scoopMat = new THREE.MeshPhysicalMaterial({ color: 0xff9ad0, roughness: 0.3, clearcoat: 0.5 });
+export function holdItem(fig, name) { Object.entries(fig.userData.items).forEach(([k, m]) => { m.visible = k === name; }); }
+
 export function makeFigure(color) {
   const c = new THREE.Color(color);
   const mat = new THREE.MeshPhysicalMaterial({
@@ -38,7 +48,16 @@ export function makeFigure(color) {
   });
   body.castShadow = head.castShadow = true;
   fig.add(body, head, bodyShine, ...arms);
-  fig.userData = { head, arms };
+  // ting i hånden: telefon, kop og mad (skjult indtil de bruges)
+  const hand = new THREE.Group(); hand.position.set(0, -0.36, 0.08); arms[1].add(hand);
+  const items = {
+    phone: new THREE.Mesh(phoneGeo, phoneMat), cup: new THREE.Mesh(cupGeo, cupMat), food: new THREE.Mesh(foodGeo, foodMat), ice: new THREE.Group(),
+  };
+  items.phone.rotation.x = 0.4;
+  const cone = new THREE.Mesh(coneGeo, coneMat); cone.rotation.x = Math.PI; const scoop = new THREE.Mesh(scoopGeo, scoopMat); scoop.position.y = 0.17;
+  items.ice.add(cone, scoop);
+  Object.values(items).forEach((m) => { m.visible = false; hand.add(m); });
+  fig.userData = { head, arms, items };
   return fig;
 }
 

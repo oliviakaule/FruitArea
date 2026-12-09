@@ -273,9 +273,9 @@ export function waterMaterial() {
     g.putImageData(img, 0, 0);
   }, false);
   normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
-  normal.repeat.set(40, 40);
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0x1495ff, emissive: 0x0a62c0, emissiveIntensity: 0.35, roughness: 0.03, metalness: 0.1,
-    clearcoat: 1, clearcoatRoughness: 0.02, normalMap: normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.9, transparent: true, opacity: 0.96 });
+  normal.repeat.set(160, 160);
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0x18b8ff, emissive: 0x0a7ad0, emissiveIntensity: 0.3, roughness: 0.03, metalness: 0.1,
+    clearcoat: 1, clearcoatRoughness: 0.02, normalMap: normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.9, transparent: true, opacity: 0.72, depthWrite: false });
   return { mat, update: (dt) => { normal.offset.x += dt * 0.01; normal.offset.y += dt * 0.006; } };
 }
 

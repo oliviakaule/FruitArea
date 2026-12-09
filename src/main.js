@@ -6,11 +6,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from './world.js';
 import { addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, waterMaterial, addCloudsAndPlane } from './details.js';
-import { makeFigure, animateFigure } from './character.js';
+import { makeFigure, animateFigure, holdItem } from './character.js';
+import { buildBeach, beachPois } from './beach.js';
+import { buildTransit } from './transit.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal } from './city.js';
-import { WORLD, WATER_Y, CITY, buildTerrain, groundAt, randomLandSpot } from './terrain.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois } from './city.js';
+import { WATER_Y, CITY, PIER, buildTerrain, groundAt, randomLandSpot, clampWorld } from './terrain.js';
 
 const FRUIT_COUNT = 40;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -48,13 +50,15 @@ scene.add(sun, sun.target);
 const waterFx = waterMaterial();
 buildTerrain(scene, waterFx.mat);
 const updateCity = buildCity(scene);
+const updateBeach = buildBeach(scene);
+const transit = buildTransit(scene);
 addFarSkyline(scene);
 const spots = (n, minR, maxR) => Array.from({ length: n }, () => randomLandSpot(minR, maxR));
 addTrees(scene, spots(190, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
 addFlowers(scene, [...spots(3600, 0, 235), ...spots(900, 20, 90)]);
 addRestingBubbles(scene, spots(30, 10, 200));
 const leafSpots = spots(10, 15, 120).map(([x, y, z]) => ({ x, y, z, r: 1.5 }));
-const updaters = [addGlobe(scene), addLeaves(scene, leafSpots), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
+const updaters = [updateBeach, addGlobe(scene), addLeaves(scene, leafSpots), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
 cheapenMaterials(scene);
 freezeStatic(scene);
 
@@ -94,6 +98,9 @@ function spawnFruit(kind) {
   } else if (kind === 'city') {
     do { [x, z] = cityLocal((Math.random() - 0.5) * 190, (Math.random() - 0.5) * 190); } while (!freeSpot(x, z) || insideBuilding(x, z));
     y = groundAt(x, z);
+  } else if (kind === 'beach') {
+    if (Math.random() < 0.25) { x = PIER.x1 + 2; z = PIER.z + (Math.random() - 0.5) * 6; } else { x = 156 + Math.random() * 20; z = -210 + Math.random() * 240; }
+    y = groundAt(x, z);
   } else [x, y, z] = randomLandSpot(8, 235);
   const f = new THREE.Group();
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), new THREE.MeshPhysicalMaterial({
@@ -112,9 +119,10 @@ function spawnFruit(kind) {
 // Input
 const keys = {};
 const keyMap = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
-addEventListener('keydown', (e) => { if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); } });
+addEventListener('keydown', (e) => { if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyE' && !e.repeat) interact(); });
 addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
 document.querySelectorAll('#touch button').forEach((b) => {
+  if (b.dataset.k === 'use') { b.addEventListener('pointerdown', (e) => { e.preventDefault(); interact(); }); return; }
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[b.dataset.k] = true; });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => { keys[b.dataset.k] = false; }));
 });
@@ -133,15 +141,16 @@ renderer.domElement.addEventListener('wheel', (e) => { camDist = Math.min(30, Ma
 const $ = (id) => document.getElementById(id);
 const vel = new THREE.Vector3();
 const START = new THREE.Vector3(CITY.x, 0, CITY.z + 10);
-{ // #mall, #cafe eller #kontor i adressen starter dig inde i bygningen
-  const id = { '#mall': 'mall', '#cafe': 'cafe', '#kontor': 'office' }[location.hash];
+{ // #mall, #cafe, #kontor eller #lejlighed i adressen starter dig inde i bygningen, #strand på stranden
+  const id = { '#mall': 'mall', '#cafe': 'cafe', '#kontor': 'office', '#lejlighed': 'apt' }[location.hash];
   const b = id && buildings.find((x) => x.id === id);
   if (b) START.set(b.doorIn[0], 0, b.doorIn[1]);
+  if (location.hash === '#strand') START.set(160, 0, -118);
 }
 let score = 0, playing = false, onGround = false;
 function reset() {
   fruits.forEach((f) => scene.remove(f)); fruits.length = 0;
-  for (let i = 0; i < FRUIT_COUNT; i++) spawnFruit(i < 6 ? 'inside' : i < 24 ? 'city' : 'meadow');
+  for (let i = 0; i < FRUIT_COUNT; i++) spawnFruit(i < 7 ? 'inside' : i < 24 ? 'city' : i < 30 ? 'beach' : 'meadow');
   player.position.set(START.x, groundAt(START.x, START.z) + 1, START.z); vel.set(0, 0, 0);
   score = 0; $('score').textContent = `0/${FRUIT_COUNT}`;
 }
@@ -152,8 +161,31 @@ function win() {
   $('start').textContent = 'Spil igen';
   $('overlay').classList.remove('hidden');
 }
-const floorAt = (x, z) => Math.max(groundAt(x, z), WATER_Y - 0.15); // figuren kan gå på vandet
-const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, meadowSpots: Array.from({ length: 16 }, () => randomLandSpot(15, 220)) });
+const SWIM_Y = WATER_Y - 0.95;  // på dybt vand svømmer man med hovedet over vandet
+const floorAt = (x, z) => Math.max(groundAt(x, z), SWIM_Y);
+const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, beachCount: 14, meadowSpots: Array.from({ length: 12 }, () => randomLandSpot(15, 220)) });
+
+// Ting man kan gøre: sætte sig, købe og spise, hoppe på bus og tog
+let seat = null, carry = null, eatT = 0, toastT = 0;
+const ITEM_NAMES = { cup: 'kakaoen', food: 'maden', ice: 'isen' };
+function toast(text) { if (!text) return; $('toast').textContent = text; $('toast').classList.add('show'); toastT = 2.8; }
+function standUp() { if (seat && seat.occupied === 'player') seat.occupied = null; seat = null; }
+function currentAction() {
+  const t = transit.prompt(player);
+  if (t || transit.riding()) return t;
+  if (seat) return { text: 'E: Rejs dig', run: () => { standUp(); return null; } };
+  if (carry) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${ITEM_NAMES[carry]}`, run: () => { eatT = 1.6; return null; } };
+  const P = player.position;
+  let best = null, bd = 1.8;
+  for (const p of pois) if (p.counter) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  if (best) { const c = best.counter; return { text: `E: Køb ${c.what}`, run: () => { carry = best.counter.item === 'food' && best.place === 'caféen' ? 'food' : c.item; holdItem(playerFig, carry); return `Du købte ${c.what}. Tryk E for at nyde det.`; } }; }
+  bd = 1.5;
+  for (const list of [pois, beachPois]) for (const p of list) if (p.seat && !p.occupied) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  if (best) return { text: best.lie ? 'E: Læg dig' : 'E: Sæt dig', run: () => { seat = best; best.occupied = 'player'; vel.set(0, 0, 0); return null; } };
+  return null;
+}
+let action = null;
+function interact() { if (!playing) return; const a = currentAction(); if (a && a.run) toast(a.run()); }
 
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -161,7 +193,12 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  if (playing) {
+  if (playing && (transit.riding() || seat)) {
+    if (seat && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) standUp();
+    if (seat) { player.position.set(seat.x, floorAt(seat.x, seat.z) + 0.7, seat.z); player.rotation.y = seat.face; }
+    vel.set(0, 0, 0); onGround = true;
+    animateFigure(playerFig, t, 0); playerFig.position.y -= 0.7; body.scale.set(1, 1, 1);
+  } else if (playing) {
     fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
     right.set(-fwd.z, 0, fwd.x);
     move.set(0, 0, 0);
@@ -170,7 +207,8 @@ renderer.setAnimationLoop(() => {
     if (keys.right) move.add(right);
     if (keys.left) move.sub(right);
     const inWater = groundAt(player.position.x, player.position.z) < WATER_Y - 0.2;
-    const speed = (keys.run ? 16 : 9) * (inWater ? 0.6 : 1);
+    const swimming = groundAt(player.position.x, player.position.z) < SWIM_Y + 0.05;
+    const speed = (keys.run ? 16 : 9) * (swimming ? 0.45 : inWater ? 0.6 : 1);
     if (move.lengthSq() > 0) {
       move.normalize();
       const target = Math.atan2(move.x, move.z);
@@ -180,15 +218,14 @@ renderer.setAnimationLoop(() => {
     const k = Math.min(1, (onGround ? 10 : 4) * dt);
     vel.x += (move.x * speed - vel.x) * k;
     vel.z += (move.z * speed - vel.z) * k;
-    if (keys.jump && onGround) { vel.y = 12; onGround = false; }
+    if (keys.jump && onGround && !swimming) { vel.y = 12; onGround = false; }
     vel.y -= 28 * dt;
     player.position.addScaledVector(vel, dt);
 
     // kollision med bygninger, vægge og inventar
     pushOut(player.position, 0.7);
     // verdens kant
-    const r = Math.hypot(player.position.x, player.position.z);
-    if (r > WORLD) { player.position.x *= WORLD / r; player.position.z *= WORLD / r; }
+    clampWorld(player.position);
 
     const g = floorAt(player.position.x, player.position.z);
     if (player.position.y - 0.7 <= g && vel.y <= 0) { player.position.y = g + 0.7; vel.y = 0; onGround = true; }
@@ -197,10 +234,27 @@ renderer.setAnimationLoop(() => {
 
     // gå-animation, og lidt strækning i luften
     const sp = Math.hypot(vel.x, vel.z);
-    animateFigure(playerFig, t, onGround ? sp : 0);
+    animateFigure(playerFig, t, onGround && !swimming ? sp : 0);
     playerFig.position.y -= 0.7;
+    if (swimming) { const { arms } = playerFig.userData; arms[0].rotation.x = Math.sin(t * 4) * 2.4; arms[1].rotation.x = Math.sin(t * 4 + Math.PI) * 2.4; }
     const s = onGround ? 1 : 1 + Math.min(0.15, Math.abs(vel.y) * 0.012);
     body.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+
+  }
+  if (playing) {
+    // positurer: sidde, ligge, spise
+    const { arms, head } = playerFig.userData;
+    playerFig.rotation.x = 0; playerFig.position.z = 0;
+    if (seat?.lie) { playerFig.rotation.x = -1.35; playerFig.position.y = -0.7 + (seat.lieH || 0.6); playerFig.position.z = 0.85; arms[0].rotation.x = arms[1].rotation.x = 0.3; }
+    else if (seat || transit.riding() === 'bus') { playerFig.position.y = -1.08; arms[0].rotation.x = arms[1].rotation.x = -0.9; }
+    if (eatT > 0) { eatT -= dt; arms[1].rotation.x = -2.5; head.rotation.x = -0.15; if (eatT <= 0) { eatT = 0; head.rotation.x = 0; toast(`Mmm! ${ITEM_NAMES[carry][0].toUpperCase()}${ITEM_NAMES[carry].slice(1)} var lækker.`); carry = null; holdItem(playerFig, null); } }
+    else if (carry) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
+    player.userData.riding = !!transit.riding();
+    toast(transit.update(dt, t, player, playerFig));
+    action = currentAction();
+    $('prompt').textContent = action ? action.text : '';
+    $('prompt').classList.toggle('show', !!action);
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 
     for (let i = fruits.length - 1; i >= 0; i--) {
       if (fruits[i].position.distanceTo(player.position) < 1.6) {
@@ -222,6 +276,7 @@ renderer.setAnimationLoop(() => {
   fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.25; });
   updaters.forEach((u) => u(dt, t));
   updateNPCs(dt, t, player);
+  if (!playing) transit.update(dt, t, player, playerFig);
   updateCity(dt, t, player);
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
@@ -277,3 +332,5 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+// lille hjælper til test i konsollen
+window.__fa = { player, transit, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
