@@ -101,8 +101,25 @@ function makeScreen(wid, hei, start = 0) {
 export const colliders = [];  // { type:'circle', x, z, r } eller { type:'box', minX, maxX, minZ, maxZ }
 const boxCol = (cx, cz, hw, hd) => colliders.push({ type: 'box', minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd });
 const circCol = (x, z, r) => colliders.push({ type: 'circle', x, z, r });
-export function pushOut(p, rad) {
+// Kollisioner slås op i et gitter, så hver figur kun tjekker tingene tæt på sig (mindre lag)
+const CELL = 8, grid = new Map(); let gridN = -1;
+const key = (i, j) => i * 100003 + j;
+function buildGrid() {
+  grid.clear(); gridN = colliders.length;
   for (const c of colliders) {
+    const [x0, x1, z0, z1] = c.type === 'circle' ? [c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r] : [c.minX, c.maxX, c.minZ, c.maxZ];
+    for (let i = Math.floor((x0 - 1.6) / CELL); i <= Math.floor((x1 + 1.6) / CELL); i++)
+      for (let j = Math.floor((z0 - 1.6) / CELL); j <= Math.floor((z1 + 1.6) / CELL); j++) {
+        const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c);
+      }
+  }
+}
+const EMPTY = [];
+export const markCollidersDirty = () => { gridN = -1; };
+export function pushOut(p, rad) {
+  if (gridN !== colliders.length) buildGrid();
+  for (const c of grid.get(key(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) || EMPTY) {
+    if (c.off) continue;
     if (c.type === 'circle') {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + rad;
       if (d < min && d > 1e-4) { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
@@ -121,7 +138,7 @@ export function pushOut(p, rad) {
 // Krydser en lige linje en bygning? (til NPC'ernes vejvalg)
 export function segmentBlocked(ax, az, bx, bz) {
   for (const c of colliders) {
-    if (c.type !== 'box' || (c.maxX - c.minX < 2 && c.maxZ - c.minZ < 2)) continue;
+    if (c.off || c.type !== 'box' || (c.maxX - c.minX < 2 && c.maxZ - c.minZ < 2)) continue;
     const minX = c.minX - 0.8, maxX = c.maxX + 0.8, minZ = c.minZ - 0.8, maxZ = c.maxZ + 0.8;
     let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
     const clip = (p, q) => { if (Math.abs(p) < 1e-9) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
@@ -218,7 +235,13 @@ function bench(scene, u, v, face, place) {
   const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.12), M.lime); back.position.set(0, 0.85, -0.32);
   [-1, 1].forEach((lx) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.6), M.white); l.position.set(lx, 0.25, 0); g.add(l); });
   g.add(seat, back); g.position.set(x, Y, z); g.rotation.y = face; scene.add(g);
-  [-0.6, 0.6].forEach((o) => { const ox = Math.cos(face) * o, oz = -Math.sin(face) * o; poi('sit', place, u + ox + Math.sin(face) * 0.15, v + oz + Math.cos(face) * 0.15, face, { seat: true }); });
+  [-0.6, 0.6].forEach((o) => { const ox = Math.cos(face) * o, oz = -Math.sin(face) * o; poi('sit', place, u + ox + Math.sin(face) * 0.2, v + oz + Math.cos(face) * 0.2, face, { seat: true, sh: 0.58 }); });
+  boxCol(x, z, Math.abs(Math.cos(face)) * 1.2 + Math.abs(Math.sin(face)) * 0.3, Math.abs(Math.sin(face)) * 1.2 + Math.abs(Math.cos(face)) * 0.3);
+}
+function officeChair(scene, u, v) {
+  const [x, z] = W(u, v);
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.5, 16), M.lime); c.position.set(x, Y + 0.3, z);
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.25, 0.1, 12), M.dark); st.position.set(x, Y + 0.05, z); scene.add(c, st);
 }
 function cafeTable(scene, u, v, place, building, group = 'cafe') {
   const [x, z] = W(u, v);
@@ -230,7 +253,7 @@ function cafeTable(scene, u, v, place, building, group = 'cafe') {
     const su = u + Math.sin(a) * 1.25, sv = v + Math.cos(a) * 1.25;
     const [sx, sz] = W(su, sv);
     const chair = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.5, 16), M.lime); chair.position.set(sx, Y + 0.25, sz); scene.add(chair);
-    poi('sit', place, su, sv, a + Math.PI, { seat: true, building, lines: 'cafe', group });
+    poi('sit', place, su, sv, a + Math.PI, { seat: true, building, lines: 'cafe', group, sh: 0.5 });
   });
 }
 function shopCounter(scene, u, v, face, colors, place, building, extra = {}) {
@@ -250,6 +273,7 @@ function shopCounter(scene, u, v, face, colors, place, building, extra = {}) {
   boxCol(x, z, hw, hd);
   // kunden står foran disken og kigger på den
   poi('shop', place, u + Math.sin(face) * 1.6, v + Math.cos(face) * 1.6, face + Math.PI, { building, ...extra });
+  poi('staff', place, u - Math.sin(face) * 1.05, v - Math.cos(face) * 1.05, face, { building });
 }
 function fruitStall(scene, u, v, place) {
   const [x, z] = W(u, v);
@@ -313,14 +337,17 @@ function buildStreets(scene) {
       treeSpots.push([L + s * (ROAD_HW + 2.6), k + 7], [k + 7, L + s * (ROAD_HW + 2.6)]);
     }
   }));
+  // ikke foran dit hus
+  const clear = ([u, v]) => !(u > -94 && u < -79 && v > -47 && v < -33);
+  for (const list of [lampSpots, treeSpots]) { const keep = list.filter(clear); list.length = 0; list.push(...keep); }
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 5, 8), M.white, lampSpots.length);
   const globe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 16, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcff4ff, emissiveIntensity: 1.4 }), lampSpots.length);
   const m4 = new THREE.Matrix4();
-  lampSpots.forEach(([u, v], i) => { const [x, z] = W(u, v); m4.makeTranslation(x, Y + 2.5, z); pole.setMatrixAt(i, m4); m4.makeTranslation(x, Y + 5.2, z); globe.setMatrixAt(i, m4); });
+  lampSpots.forEach(([u, v], i) => { const [x, z] = W(u, v); circCol(x, z, 0.2); m4.makeTranslation(x, Y + 2.5, z); pole.setMatrixAt(i, m4); m4.makeTranslation(x, Y + 5.2, z); globe.setMatrixAt(i, m4); });
   scene.add(pole, globe);
   const tspots = treeSpots.filter(([u, v]) => Math.abs(u) < CITY.half - 2 && Math.abs(v) < CITY.half - 2 && !LINES.some((L) => Math.abs(u - L) < ROAD_HW + 1 && Math.abs(v) < 200 && Math.abs(v - L) < 999 && false));
   addTrees(scene, tspots.filter(([u, v]) => !LINES.some((L) => Math.abs(u - L) < ROAD_HW + 0.5) && !LINES.some((L) => Math.abs(v - L) < ROAD_HW + 0.5))
-    .map(([u, v]) => { const [x, z] = W(u, v); return [x, Y, z, rand(0.7, 0.9)]; }));
+    .map(([u, v]) => { const [x, z] = W(u, v); circCol(x, z, 0.35); return [x, Y, z, rand(1.0, 1.25)]; }));
   // hvide planteskel/hække i kanten af byen
   for (let k = -CITY.half + 10; k < CITY.half; k += 20) {
     if (LINES.some((L) => Math.abs(k - L) < 8) || Math.abs(k) < 8) continue;
@@ -386,6 +413,92 @@ function skybridge(scene, a, b, y) {
   const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, len), M.white); roof.position.y = 3.1;
   g.add(floor, glassT, roof); g.position.set((a.x + b.x) / 2, Y + y, (a.z + b.z) / 2); g.rotation.y = Math.atan2(dx, dz);
   scene.add(g);
+}
+
+// ---------- Indgange til tårnene ----------
+export const places = [];  // steder NPC'erne går ind i (og er væk et stykke tid): { name, kind, door:[x,z], line }
+function entrance(scene, u, v, face, name, kind, line) {
+  const [x, z] = W(u, v), fx = Math.sin(face), fz = Math.cos(face);
+  const g = new THREE.Group();
+  const door = new THREE.Mesh(new THREE.BoxGeometry(3, 3.4, 0.12), new THREE.MeshPhysicalMaterial({ color: 0x8fd8ff, emissive: 0x2a8fd0, emissiveIntensity: 0.3, roughness: 0, metalness: 0.4 }));
+  door.position.y = 1.7;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 0.3), M.lime); frame.position.y = 3.5;
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.2, 2.2), M.white); canopy.position.set(0, 3.9, 1);
+  const sign = signMesh(name); sign.position.set(0, 4.6, 0.6); sign.scale.setScalar(0.75);
+  g.add(door, frame, canopy, sign); g.position.set(x + fx * 0.08, Y, z + fz * 0.08); g.rotation.y = face; scene.add(g);
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), M.lime); mat.rotation.x = -Math.PI / 2; mat.rotation.z = face; mat.position.set(x + fx * 1, Y + 0.06, z + fz * 1); scene.add(mat);
+  places.push({ name, kind, line, door: [x + fx * 2.2, z + fz * 2.2] });
+}
+
+// ---------- Madgaden: små boder med personale bag disken ----------
+const KIOSKS = [
+  ['Pizzeria Boble', 0xff8a1e, { item: 'food', what: 'et stykke pizza', name: 'pizzaen' }],
+  ['Bageriet', 0xe8b070, { item: 'food', what: 'en kanelsnegl', name: 'kanelsneglen' }],
+  ['Sushi Bølgen', 0x5fd3ff, { item: 'food', what: 'en sushi', name: 'sushien' }],
+  ['Juicebaren', 0x9be83a, { item: 'cup', what: 'en kiwi-juice', name: 'juicen' }],
+  ['Burgerhuset', 0xffd21e, { item: 'food', what: 'en burger', name: 'burgeren' }],
+  ['Nudelbaren', 0xff4fa3, { item: 'food', what: 'en nudelsuppe', name: 'suppen' }],
+];
+function kiosks(scene) {
+  const B = batcher(), V = 88;
+  [-66, -44, -22, 22, 44, 66].forEach((u, i) => {
+    const [name, col, counter] = KIOSKS[i];
+    const c = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.2, clearcoat: 1 });
+    B.box(M.white, u, 0.08, V, 6.4, 0.16, 4.4);                 // gulv
+    B.box(M.white, u, 1.8, V + 2.1, 6.4, 3.6, 0.2);              // bagvæg
+    B.box(c, u, 2.2, V + 1.95, 5, 1.2, 0.05);                    // menutavle
+    B.box(M.glass, u - 3.1, 1.8, V, 0.12, 3.6, 4.2); B.box(M.glass, u + 3.1, 1.8, V, 0.12, 3.6, 4.2);
+    B.box(M.white, u, 3.7, V, 6.8, 0.25, 4.8);                   // tag
+    B.box(c, u, 3.45, V - 2.55, 6.8, 0.5, 0.5);                  // markise
+    B.box(M.white, u, 0.55, V - 1.4, 5.6, 1.1, 0.8); B.box(c, u, 1.05, V - 1.4, 5.64, 0.15, 0.84); // disk
+    for (let k = 0; k < 6; k++) B.ball(pick([c, M.lime, M.white]), u - 2 + k * 0.8, 1.25, V - 1.4, 0.18, 1, 0.6, 1);
+    B.box(M.dark, u + 1.8, 1.1, V + 1.5, 1.2, 0.05, 0.7); B.box(new THREE.MeshPhysicalMaterial({ color: 0xc8d8e8, metalness: 0.8, roughness: 0.15 }), u - 1.8, 1.3, V + 1.6, 1, 1.4, 0.7);
+    const sign = signMesh(name); const [sx, sz] = W(u, V - 2.85); sign.position.set(sx, Y + 4.3, sz); sign.rotation.y = Math.PI; scene.add(sign);
+    const [x, z] = W(u, V);
+    boxCol(x, z + 2.1, 3.2, 0.15); boxCol(x - 3.1, z, 0.1, 2.2); boxCol(x + 3.1, z, 0.1, 2.2); boxCol(x, z - 1.4, 2.8, 0.4);
+    poi('shop', name, u - 1, V - 2.6, 0, { counter: { ...counter, group: 'gade' } });
+    poi('shop', name, u + 1, V - 2.6, 0, { counter: { ...counter, group: 'gade' } });
+    poi('staff', name, u, V - 0.3, Math.PI);
+  });
+  B.flush(scene);
+  [-55, -33, 33, 55].forEach((u) => cafeTable(scene, u, V, 'Madgaden', undefined, 'gade'));
+}
+
+// ---------- Dit eget hus (låst, du har nøglen) ----------
+export const playerHome = { seats: [], bed: null, fridge: null, door: null };
+function playerHouse(scene) {
+  const U = -86.5, V = -40, w = 11, d = 10;
+  hollow(scene, { id: 'home', name: 'Dit hus', u: U, v: V, w, d, h: 4.2, door: 'e', doorW: 3 });
+  const [dx, dz] = W(U + w / 2, V);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.4, 3), new THREE.MeshPhysicalMaterial({ color: 0x5fd3ff, roughness: 0, metalness: 0.3, transparent: true, opacity: 0.6, clearcoat: 1 }));
+  panel.position.set(dx, Y + 1.7, dz); panel.userData.dyn = true; scene.add(panel);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), M.lime); knob.position.set(0.12, 0, 1.1); panel.add(knob);
+  const col = { type: 'box', minX: dx - 0.3, maxX: dx + 0.3, minZ: dz - 1.6, maxZ: dz + 1.6 }; colliders.push(col);
+  playerHome.door = { panel, col, x: dx, z: dz, open: false, t: 0 };
+  const B = batcher();
+  const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.25, clearcoat: 0.6, ...extra });
+  const blue = C(0x5fd3ff);
+  // seng
+  B.box(M.white, -90.6, 0.25, -42.6, 2.2, 0.5, 2.6); B.box(C(0xffffff), -90.6, 0.6, -42.6, 2.1, 0.2, 2.5); B.box(blue, -90.6, 0.73, -42.2, 2.15, 0.08, 1.7);
+  B.box(M.white, -90.6, 0.9, -43.95, 2.3, 1.3, 0.15); B.ball(C(0xffffff), -90.6, 0.8, -43.5, 0.35, 1.6, 0.45, 0.8);
+  boxCol(...W(-90.6, -42.6), 1.1, 1.3);
+  playerHome.bed = W(-90.6, -42.6);
+  // sofa og tv
+  B.box(M.white, -84, 0.3, -36.2, 3, 0.6, 1); B.box(C(0x9be83a), -84, 0.65, -36.2, 2.9, 0.15, 0.9); B.box(C(0x9be83a), -84, 1.0, -35.75, 3, 0.7, 0.25);
+  boxCol(...W(-84, -36.2), 1.5, 0.5);
+  [-84.7, -83.3].forEach((u) => { const [x, z] = W(u, -36.6); playerHome.seats.push({ x, z, face: Math.PI, seat: true, sh: 0.72, place: 'din sofa' }); });
+  const tv = makeScreen(2.6, 1.5, 5); const [tx, tz] = W(-84, -44.6); tv.position.set(tx, Y + 1.8, tz); scene.add(tv);
+  B.box(M.white, -84, 0.3, -44.5, 3, 0.6, 0.6);
+  { const [x, z] = W(-84, -40.5); const rug = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), C(0x9fe8ff)); rug.rotation.x = -Math.PI / 2; rug.position.set(x, Y + 0.07, z); scene.add(rug); }
+  B.cyl(M.white, -84, 0.42, -40.5, 0.7, 0.7, 0.06, 28); B.cyl(M.white, -84, 0.2, -40.5, 0.1, 0.3, 0.4);
+  // køkken med køleskab
+  B.box(M.white, -91.4, 0.5, -37.5, 1, 1, 3.4); B.box(M.lime, -91.4, 1.03, -37.5, 1.04, 0.06, 3.44);
+  B.box(M.white, -91.4, 1.1, -35.6, 1, 2.2, 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), -90.88, 1.3, -35.6, 0.04, 0.8, 0.05);
+  boxCol(...W(-91.4, -36.9), 0.5, 2.2);
+  playerHome.fridge = W(-90.2, -35.8);
+  plantPot(scene, -82.2, -44.2, 0.5); plantPot(scene, -91, -40, 0.45);
+  for (let k = 0; k < 3; k++) B.ball(C(0xffffff, { emissive: [0xff8ac8, 0x5fd3ff, 0x9be83a][k], emissiveIntensity: 0.8 }), -88 + k * 2, 3.6, -40, 0.28);
+  B.flush(scene);
 }
 
 // ---------- Karréerne ----------
@@ -458,7 +571,7 @@ function buildBlocks(scene) {
     }
     plantPot(scene, -15, -38.5, 0.9); plantPot(scene, 15, -38.5, 0.9); plantPot(scene, 12.5, -54, 0.8);
     [[-10, -40], [-6.5, -40]].forEach(([u, v]) => { const [x, z] = W(u, v); box(scene, M.white, x, Y + 0.35, z, 2.4, 0.7, 1); box(scene, new THREE.MeshPhysicalMaterial({ color: 0x5fd3ff, roughness: 0.3, clearcoat: 0.5 }), x, Y + 0.85, z - 0.35, 2.4, 0.6, 0.3); boxCol(x, z, 1.2, 0.5);
-      poi('sit', 'Boblemallen', u - 0.5, v + 0.1, 0, { seat: true, building: 'mall' }); poi('sit', 'Boblemallen', u + 0.5, v + 0.1, 0, { seat: true, building: 'mall' }); });
+      poi('sit', 'Boblemallen', u - 0.5, v + 0.25, 0, { seat: true, building: 'mall', sh: 0.7 }); poi('sit', 'Boblemallen', u + 0.5, v + 0.25, 0, { seat: true, building: 'mall', sh: 0.7 }); });
     const [mx, mz] = W(0, -50);
     [[0, -11.5, 34, 5], [-15, 0, 4, 28], [15, 0, 4, 28]].forEach(([ox, oz, w, d]) => box(scene, M.white, mx + ox, Y + 6.3, mz + oz, w, 0.5, d, false));
     [[0, -9, 26, 0.15], [-13, 1, 0.15, 20], [13, 1, 0.15, 20]].forEach(([ox, oz, w, d]) => {
@@ -483,7 +596,7 @@ function buildBlocks(scene) {
     // reception, sofaer, elevatorer, skærm og arbejdspladser
     const desk = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 1.1, 40, 1, false, Math.PI, Math.PI), M.white); desk.position.set(x + 4, Y + 0.55, z); scene.add(desk);
     const deskBand = new THREE.Mesh(new THREE.CylinderGeometry(3.02, 3.02, 0.2, 40, 1, true, Math.PI, Math.PI), M.lime); deskBand.position.set(x + 4, Y + 1.0, z); scene.add(deskBand);
-    poi('work', 'receptionen', 54 + 1.2, 0, -Math.PI / 2, { seat: true, building: 'office' });
+    poi('work', 'receptionen', 54 + 1.2, 0, -Math.PI / 2, { seat: true, building: 'office', sh: 0.55 }); officeChair(scene, 54 + 1.2, 0);
     poi('shop', 'receptionen', 54 - 3.6, 0, Math.PI / 2, { building: 'office' });
     [[-6, 10], [6, 10]].forEach(([dx]) => { box(scene, new THREE.MeshPhysicalMaterial({ color: 0xc0d8e8, metalness: 0.8, roughness: 0.1 }), x + 14.4, Y + 1.8, z + dx, 0.3, 3.6, 2.4, false); });
     poi('wait', 'elevatoren', 50 + 12.5, -6, Math.PI / 2, { building: 'office' }); poi('wait', 'elevatoren', 50 + 12.5, 6, Math.PI / 2, { building: 'office' });
@@ -493,11 +606,11 @@ function buildBlocks(scene) {
       const [tx, tz] = W(du, dv); box(scene, M.white, tx, Y + 0.75, tz, 2.4, 0.1, 1.2); box(scene, M.white, tx, Y + 0.37, tz, 0.2, 0.75, 1);
       const scr = makeScreen(1.2, 0.7, k); scr.position.set(tx, Y + 1.3, tz - 0.4); scene.add(scr);
       boxCol(tx, tz, 1.2, 0.6);
-      poi('work', 'kontoret', du, dv + 1.1, Math.PI, { seat: true, building: 'office' });
+      poi('work', 'kontoret', du, dv + 1.1, Math.PI, { seat: true, building: 'office', sh: 0.55 }); officeChair(scene, du, dv + 1.1);
     }
     plantPot(scene, 38, -12, 0.9); plantPot(scene, 38, 12, 0.9);
     [[42, 8], [42, -8]].forEach(([u, v]) => { const [sx, sz] = W(u, v); box(scene, M.white, sx, Y + 0.35, sz, 1, 0.7, 2.4); box(scene, new THREE.MeshPhysicalMaterial({ color: 0x9be83a, roughness: 0.3 }), sx + 0.35, Y + 0.85, sz, 0.3, 0.6, 2.4); boxCol(sx, sz, 0.5, 1.2);
-      poi('sit', 'lobbyen', u - 0.15, v - 0.5, -Math.PI / 2, { seat: true, building: 'office' }); poi('sit', 'lobbyen', u - 0.15, v + 0.5, -Math.PI / 2, { seat: true, building: 'office' }); });
+      poi('sit', 'lobbyen', u - 0.2, v - 0.5, -Math.PI / 2, { seat: true, building: 'office', sh: 0.7 }); poi('sit', 'lobbyen', u - 0.2, v + 0.5, -Math.PI / 2, { seat: true, building: 'office', sh: 0.7 }); });
   }
 
   // Vest (-50,0): Café Dråben med terrasse
@@ -507,7 +620,7 @@ function buildBlocks(scene) {
     box(scene, M.white, cx, Y + 0.6, cz, 1.4, 1.2, 8); box(scene, M.lime, cx + 0.05, Y + 1.15, cz, 1.45, 0.15, 8.05, false); boxCol(cx, cz, 0.7, 4);
     const machine = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.6), new THREE.MeshPhysicalMaterial({ color: 0xc0d8e8, metalness: 0.9, roughness: 0.1 })); machine.position.set(cx, Y + 1.55, cz - 2); scene.add(machine);
     poi('shop', 'caféen', -62 + 1.6, -1, -Math.PI / 2, { building: 'cafe', counter: { item: 'cup', group: 'cafe', what: 'en kakao' } }); poi('shop', 'caféen', -62 + 1.6, 2, -Math.PI / 2, { building: 'cafe', counter: { item: 'food', group: 'cafe', what: 'en jordbærmuffin' } });
-    poi('work', 'caféen', -62 - 1.2, 0, Math.PI / 2, { building: 'cafe' });
+    poi('staff', 'caféen', -62 - 1.2, 0, Math.PI / 2, { building: 'cafe' });
     [[-56, -4], [-56, 4], [-51, -4], [-51, 4]].forEach(([u, v]) => cafeTable(scene, u, v, 'caféen', 'cafe'));
     // terrasse med parasoller ud mod pladsen
     [[-38, -8], [-38, 8], [-34, 0]].forEach(([u, v]) => {
@@ -526,7 +639,7 @@ function buildBlocks(scene) {
     circCol(px, pz, 6.2);
     const track = new THREE.Mesh(new THREE.RingGeometry(12, 13.6, 64), new THREE.MeshStandardMaterial({ color: 0xd9c48e, roughness: 0.8 }));
     track.rotation.x = -Math.PI / 2; track.position.set(px, Y + 0.06, pz); scene.add(track);
-    addTrees(scene, [[-15, 37], [15, 37], [-15, 63], [-4, 64], [-8, 66], [8, 34], [-16, 50], [16, 46]].map(([u, v]) => { const [x, z] = W(u, v); circCol(x, z, 0.4); return [x, Y, z, rand(0.9, 1.2)]; }));
+    addTrees(scene, [[-15, 37], [15, 37], [-15, 63], [-4, 64], [-8, 66], [8, 34], [-16, 50], [16, 46]].map(([u, v]) => { const [x, z] = W(u, v); circCol(x, z, 0.4); return [x, Y, z, rand(1.3, 1.7)]; }));
     [0, 1.57, 3.14, 4.71].forEach((a) => bench(scene, Math.sin(a) * 9, 50 + Math.cos(a) * 9, a + Math.PI, 'parken'));
     [0.8, 2.4, 3.9, 5.5].forEach((a) => poi('look', 'søen', Math.sin(a) * 7.4, 50 + Math.cos(a) * 7.4, a + Math.PI));
     // glaspavillon
@@ -540,6 +653,15 @@ function buildBlocks(scene) {
   bandedBuilding(scene, 50, -58, 30, 14, 7);
   tower(scene, 58, -36, 10, 10, 70, { round: true });
   apartments(scene);
+  // alle tårne bruges til noget: hotel, bibliotek, skole, biograf og boliger
+  entrance(scene, -60, -52.4, 0, 'Hotel Boblen', 'visit', 'Jeg skal checke ind på hotellet.');
+  entrance(scene, -31.4, -40, Math.PI / 2, 'Biblioteket', 'visit', 'Jeg skal låne en bog.');
+  entrance(scene, 50, -51, 0, 'Skolen', 'visit', 'Jeg skal i skole.');
+  entrance(scene, 58, -30.4, 0, 'Biografen', 'visit', 'Jeg skal i biografen!');
+  entrance(scene, 67.1, 58, Math.PI / 2, 'Himmelhuset', 'home', 'Jeg går hjem.');
+  entrance(scene, 40, 34.4, Math.PI, 'Havehuset', 'home', 'Jeg går hjem.');
+  kiosks(scene);
+  playerHouse(scene);
   const t3 = tower(scene, 60, 58, 13, 13, 96), t4 = tower(scene, 40, 40, 10, 10, 52, { garden: true });
   skybridge(scene, t3, t4, 36);
   // skærme på nogle tårnfacader
@@ -568,7 +690,7 @@ function shelter(scene, u, v, face, i, name) {
   g.position.set(x, Y, z); g.rotation.y = face; scene.add(g);
   const fx = Math.sin(face), fz = Math.cos(face);
   poi('wait', name ? `stoppestedet ${name}` : 'busstoppestedet', u + fx * 0.6 - fz * 0.8, v + fz * 0.6 + fx * 0.8, face);
-  poi('sit', name ? `stoppestedet ${name}` : 'busstoppestedet', u - fx * 0.3 + fz * 0.8, v - fz * 0.3 - fx * 0.8, face, { seat: true, lines: 'bus' });
+  poi('sit', name ? `stoppestedet ${name}` : 'busstoppestedet', u - fx * 0.3 + fz * 0.8, v - fz * 0.3 - fx * 0.8, face, { seat: true, lines: 'bus', sh: 0.61 });
   boxCol(x - fx * 0.8, z - fz * 0.8, Math.abs(fz) * 2.2 + 0.15, Math.abs(fx) * 2.2 + 0.15);
   return [x + fx * 1.6, z + fz * 1.6];
 }
@@ -638,7 +760,7 @@ function apartments(scene) {
     for (let k = 0; k < 14; k++) B.box(pick([blue, pink, yellow, orange, purple, M.lime]), -60.7 + k * 0.25, 0.55 + Math.floor(k / 7) * 0.9 - 0.25, 49.35, 0.18, 0.5 + rand(0, 0.2), 0.35);
     B.cyl(M.white, -54, 0.9, 39, 0.04, 0.2, 1.8); B.ball(C(0xffffff, { emissive: 0xfff6d0, emissiveIntensity: 1 }), -54, 1.9, 39, 0.35);
     plantPot(scene, -64.6, 48.4, 0.55);
-    home('tv', -58.2, 42.5, -Math.PI / 2, R, { seat: true }); home('tv', -58.2, 44.5, -Math.PI / 2, R, { seat: true });
+    home('tv', -57.9, 42.5, -Math.PI / 2, R, { seat: true, sh: 0.7 }); home('tv', -57.9, 44.5, -Math.PI / 2, R, { seat: true, sh: 0.7 });
   }
   // Køkken og spisestue (nordøst)
   { const R = room(1, 0);
@@ -651,7 +773,7 @@ function apartments(scene) {
     B.box(M.white, -42, 0.85, 44, 2.6, 0.08, 1.4); [[-43.1, 43.5], [-40.9, 43.5], [-43.1, 44.5], [-40.9, 44.5]].forEach(([u, v]) => B.cyl(M.white, u, 0.42, v, 0.05, 0.05, 0.84, 8));
     B.cyl(C(0xffffff, { transmission: 0 }), -42, 0.95, 44, 0.3, 0.2, 0.12); B.ball(C(0xffa21f), -42.1, 1.05, 43.9, 0.1); B.ball(C(0x9bd23c), -41.9, 1.05, 44.1, 0.1);
     boxCol(...W(-42, 44), 1.3, 0.7);
-    [[-42.6, 42.7, 0], [-41.4, 42.7, 0], [-42.6, 45.3, Math.PI], [-41.4, 45.3, Math.PI]].forEach(([u, v, f]) => { B.cyl(M.lime, u, 0.25, v, 0.28, 0.24, 0.5); home('eat', u, v, f, R, { seat: true }); });
+    [[-42.6, 42.7, 0], [-41.4, 42.7, 0], [-42.6, 45.3, Math.PI], [-41.4, 45.3, Math.PI]].forEach(([u, v, f]) => { B.cyl(M.lime, u, 0.25, v, 0.28, 0.24, 0.5); home('eat', u, v, f, R, { seat: true, sh: 0.5 }); });
     home('cook', -36.6, 45, Math.PI / 2, R);
     plantPot(scene, -46.5, 38.6, 0.5);
   }
@@ -666,13 +788,13 @@ function apartments(scene) {
     B.cyl(yellow, -55, 0.3, 59.5, 0.5, 0.45, 0.6); B.box(yellow, -55, 0.8, 60.0, 1, 0.6, 0.15);
     { const [x, z] = W(-60, 56); const rug = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.2), C(0xffc8e6)); rug.rotation.x = -Math.PI / 2; rug.position.set(x, Y + 0.07, z); scene.add(rug); }
     home('sleep', -64.0, 57, Math.PI / 2, R, { seat: true, lie: true, lieH: 0.75 });
-    home('phone', -55, 59.4, Math.PI, R, { seat: true });
+    home('phone', -55, 59.6, Math.PI, R, { seat: true, sh: 0.6 });
   }
   // Spillerum (sydøst): stor skærm, sækkestole og en arkademaskine
   { const R = room(1, 1);
     const scr = makeScreen(4, 2.2, 4); const [sx, sz] = W(-34.5, 56.5); scr.position.set(sx, Y + 1.9, sz); scr.rotation.y = -Math.PI / 2; scene.add(scr);
     B.box(M.white, -35, 0.35, 56.5, 0.8, 0.7, 3); B.box(black, -35, 0.75, 55.6, 0.5, 0.1, 0.3);
-    [[-39, 55.4, purple], [-39, 57.6, orange]].forEach(([u, v, mat]) => { B.ball(mat, u, 0.35, v, 0.75, 1, 0.55, 1); home('game', u, v, Math.PI / 2, R, { seat: true }); });
+    [[-39, 55.4, purple], [-39, 57.6, orange]].forEach(([u, v, mat]) => { B.ball(mat, u, 0.35, v, 0.75, 1, 0.55, 1); home('game', u, v, Math.PI / 2, R, { seat: true, sh: 0.55 }); });
     B.box(purple, -46.6, 0.95, 61.9, 1.1, 1.9, 0.9); B.box(black, -46.6, 1.45, 61.43, 0.8, 0.6, 0.03); B.box(M.lime, -46.6, 1.0, 61.3, 0.9, 0.06, 0.3);
     boxCol(...W(-46.6, 61.9), 0.55, 0.45);
     home('arcade', -46.6, 60.6, 0, R);
@@ -707,7 +829,7 @@ function apartments(scene) {
 
 // ---------- Biler ----------
 const CAR_COLORS = [0xffffff, 0x1e8fff, 0x37d43a, 0xff8a1e, 0xffd21e, 0xff4fa3, 0x1ee0c8, 0xe8f4ff, 0xc8d4e0];
-function makeCar(color) {
+export function makeCar(color) {
   const car = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.1, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x8fd8ff, roughness: 0, metalness: 0.6, clearcoat: 1 });
@@ -723,7 +845,7 @@ function makeCar(color) {
 
 // ---------- Monorail rundt om byen, med fire stationer ----------
 export const TRACK_R = CITY.half - 6, TRACK_H = 10, TRAIN_PER = TRACK_R * 8, CAR_GAP = 9.2;
-export const trainState = { s: 0 };   // hvor toget er (styres af transit.js)
+export const trains = [{ s: 0 }, { s: 0 }];   // hvor togene er (styres af transit.js)
 export function trackPos(s) {
   const R = TRACK_R; s = ((s % TRAIN_PER) + TRAIN_PER) % TRAIN_PER;
   let u, v, ang;
@@ -767,22 +889,28 @@ function monorail(scene) {
     const mk = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 32), M.lime); mk.rotation.x = -Math.PI / 2; mk.position.set(ring[0], Y + 0.06, ring[1]); scene.add(mk);
     const sign = signMesh(`Station ${name}`); sign.position.set(el[0], Y + 3.6, el[1]); sign.rotation.y = Math.atan2(p.ix, p.iz); sign.position.x += p.ix * 1.4; sign.position.z += p.iz * 1.4; scene.add(sign);
     circCol(el[0], el[1], 1.4);
-    STATIONS.push({ name, s, ground: ring });
+    // venteplads med tag og bænke
+    const cv = at(10.2), cu = [cv[0] - CITY.x, cv[1] - CITY.z], face = Math.atan2(-p.ix, -p.iz);
+    B.add(M.white, new THREE.BoxGeometry(4.2, 0.2, 9.5).rotateY(rotY).translate(cv[0], Y + 3.2, cv[1]));
+    B.add(M.glass, new THREE.BoxGeometry(0.1, 2.6, 9.5).rotateY(rotY).translate(...at(12.2).flatMap((c, j) => (j ? [Y + 1.6, c] : [c]))));
+    [-4.4, 4.4].forEach((a) => { const c = at(12.1, a); B.add(M.white, new THREE.CylinderGeometry(0.1, 0.1, 3.2, 10).translate(c[0], Y + 1.6, c[1])); });
+    [-2.4, 2.4].forEach((a) => bench(scene, cu[0] + along[0] * a + p.ix * 1.2, cu[1] + along[1] * a + p.iz * 1.2, face, `station ${name}`));
+    STATIONS.push({ name, s, ground: ring, hall: cv, along, inner: [p.ix, p.iz] });
     const [gu, gv] = [ring[0] - CITY.x, ring[1] - CITY.z];
     poi('wait', `station ${name}`, gu + along[0] * 2, gv + along[1] * 2, Math.atan2(-p.ix, -p.iz));
   });
   B.flush(scene, false);
-  const train = Array.from({ length: 3 }, (_, i) => {
+  const cars = trains.flatMap((tr) => Array.from({ length: 3 }, (_, i) => {
     const g = new THREE.Group();
     const b = new THREE.Mesh(new THREE.CapsuleGeometry(1.4, 6, 8, 20), new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, roughness: 0.1, clearcoat: 1 }));
     b.rotation.x = Math.PI / 2; b.scale.set(1, 1, 0.9);
     const win = new THREE.Mesh(new THREE.CapsuleGeometry(1.42, 5.4, 6, 20), new THREE.MeshPhysicalMaterial({ color: 0x5fb8f5, roughness: 0, metalness: 0.5, clearcoat: 1 }));
     win.rotation.x = Math.PI / 2; win.scale.set(1.01, 1.01, 0.35); win.position.y = 0.45;
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.2, 8.4), M.lime); stripe.position.y = -0.45;
-    g.add(b, win, stripe); g.userData.dyn = true; scene.add(g); return { g, off: i * CAR_GAP };
-  });
+    g.add(b, win, stripe); g.userData.dyn = true; scene.add(g); return { g, off: i * CAR_GAP, tr };
+  }));
   return () => {
-    train.forEach(({ g, off }) => { const p = trackPos(trainState.s - off); g.position.set(p.x, Y + H + 2.2, p.z); g.rotation.y = p.ang; });
+    cars.forEach(({ g, off, tr }) => { const p = trackPos(tr.s - off); g.position.set(p.x, Y + H + 2.2, p.z); g.rotation.y = p.ang; });
   };
 }
 export const blockers = [];  // busser, som bilerne holder tilbage for

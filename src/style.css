@@ -45,3 +45,6 @@ canvas { display: block; touch-action: none; }
 #prompt.show, #toast.show { opacity: 1; }
 #touch .use { margin-left: auto; width: 64px; height: 64px; font-weight: 700; background: linear-gradient(to bottom, rgba(184,245,138,0.9), rgba(69,181,42,0.85)); }
 #touch .use + .jump { margin-left: 8px; }
+#fade { position: fixed; inset: 0; background: #06203a; opacity: 0; pointer-events: none; transition: opacity .9s; z-index: 4; }
+#fade.show { opacity: 1; }
+#weather { min-width: 0; }

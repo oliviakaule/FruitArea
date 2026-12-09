@@ -9,9 +9,10 @@ import { addFarSkyline, addTrees, addFlowers, addRestingBubbles, addSkyIslands, 
 import { makeFigure, animateFigure, holdItem } from './character.js';
 import { buildBeach, beachPois } from './beach.js';
 import { buildTransit } from './transit.js';
+import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty } from './city.js';
 import { WATER_Y, CITY, PIER, buildTerrain, groundAt, randomLandSpot, clampWorld } from './terrain.js';
 
 const FRUIT_COUNT = 40;
@@ -30,15 +31,17 @@ addEnvironment(renderer, scene);
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1200);
 
 // Himmel
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { top: { value: new THREE.Color(0x0a5fe8) }, bottom: { value: new THREE.Color(0xeafaff) } },
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.2,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, h),1.0); }',
-})));
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMat));
 
 // Lys
-scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x4cb830, 0.7));
+const hemi = new THREE.HemisphereLight(0xe4f7ff, 0x4cb830, 0.7);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -52,9 +55,24 @@ buildTerrain(scene, waterFx.mat);
 const updateCity = buildCity(scene);
 const updateBeach = buildBeach(scene);
 const transit = buildTransit(scene);
+const weatherFx = addWeather(scene, { sky: skyMat, sun, hemi, renderer });
+
+// Biler man selv kan køre (står parkeret: ved dit hus, ved kontoret og ved stranden)
+const myCars = [[-79.4, -157, 0, 0x0a74ff, 'Din bil'], [138, -112, Math.PI, 0xff4fa3, 'Bil'], [80, -130, 0, 0x37d43a, 'Bil']].map(([x, z, rot, col, name]) => {
+  const car = makeCar(col); car.position.set(x, CITY.y + 0.04, z); car.rotation.y = rot; car.userData.dyn = true; scene.add(car);
+  const cols = [-1.1, 1.1].map(() => ({ type: 'circle', x, z, r: 1.0 })); colliders.push(...cols);
+  const c = { car, cols, name, speed: 0 };
+  placeCarCols(c);
+  return c;
+});
+function placeCarCols(c) {
+  const fx = Math.sin(c.car.rotation.y), fz = Math.cos(c.car.rotation.y);
+  c.cols.forEach((k, i) => { const o = i ? 1.1 : -1.1; k.x = c.car.position.x + fx * o; k.z = c.car.position.z + fz * o; });
+  markCollidersDirty();
+}
 addFarSkyline(scene);
 const spots = (n, minR, maxR) => Array.from({ length: n }, () => randomLandSpot(minR, maxR));
-addTrees(scene, spots(190, 12, 235).map(([x, y, z]) => [x, y, z, 0.8 + Math.random() * 1.0]));
+addTrees(scene, spots(190, 12, 235).map(([x, y, z]) => [x, y, z, 1.1 + Math.random() * 1.1]));
 addFlowers(scene, [...spots(3600, 0, 235), ...spots(900, 20, 90)]);
 addRestingBubbles(scene, spots(30, 10, 200));
 const leafSpots = spots(10, 15, 120).map(([x, y, z]) => ({ x, y, z, r: 1.5 }));
@@ -165,22 +183,39 @@ const SWIM_Y = WATER_Y - 0.95;  // på dybt vand svømmer man med hovedet over v
 const floorAt = (x, z) => Math.max(groundAt(x, z), SWIM_Y);
 const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, beachCount: 14, meadowSpots: Array.from({ length: 12 }, () => randomLandSpot(15, 220)) });
 
-// Ting man kan gøre: sætte sig, købe og spise, hoppe på bus og tog
-let seat = null, carry = null, eatT = 0, toastT = 0;
+// Ting man kan gøre: sætte sig, købe og spise, hoppe på bus og tog, køre bil, låse sit hus op og sove
+let seat = null, carry = null, carryName = '', eatT = 0, toastT = 0, driving = null, sleepT = 0;
 const ITEM_NAMES = { cup: 'kakaoen', food: 'maden', ice: 'isen' };
 function toast(text) { if (!text) return; $('toast').textContent = text; $('toast').classList.add('show'); toastT = 2.8; }
 function standUp() { if (seat && seat.occupied === 'player') seat.occupied = null; seat = null; }
+function take(item, name) { carry = item; carryName = name || ITEM_NAMES[item]; holdItem(playerFig, carry); }
+const near2 = (x, z, r) => Math.hypot(x - player.position.x, z - player.position.z) < r;
+function getOut() {
+  const c = driving, fx = Math.sin(c.car.rotation.y), fz = Math.cos(c.car.rotation.y);
+  player.position.set(c.car.position.x + fz * 2.3, player.position.y, c.car.position.z - fx * 2.3);
+  c.cols.forEach((k) => { k.off = false; }); placeCarCols(c); c.speed = 0;
+  driving = null; playerFig.visible = true;
+  return `Du parkerede ${c.name === 'Din bil' ? 'din bil' : 'bilen'}.`;
+}
 function currentAction() {
+  if (driving) return Math.abs(driving.speed) < 1 ? { text: 'E: Stig ud af bilen', run: getOut } : { text: 'Bremse: S · Stig ud: stop først' };
   const t = transit.prompt(player);
   if (t || transit.riding()) return t;
-  if (seat) return { text: 'E: Rejs dig', run: () => { standUp(); return null; } };
-  if (carry) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${ITEM_NAMES[carry]}`, run: () => { eatT = 1.6; return null; } };
-  const P = player.position;
+  if (seat) return { text: seat.lie ? 'E: Rejs dig' : 'E: Rejs dig', run: () => { standUp(); return null; } };
+  const P = player.position, D = playerHome.door;
+  if (near2(D.x, D.z, 2.6)) return { text: D.open ? 'E: Lås døren' : 'E: Lås op med din nøgle 🔑', run: () => { D.open = !D.open; return D.open ? 'Du låste dit hus op.' : 'Du låste døren.'; } };
+  if (near2(...playerHome.bed, 2.2)) return { text: 'E: Sov i din seng', run: () => { sleepT = 2.2; $('fade').classList.add('show'); return null; } };
+  if (!carry && near2(...playerHome.fridge, 1.8)) return { text: 'E: Tag en is fra køleskabet', run: () => { take('ice', 'isen'); return 'Du tog en is. Tryk E for at spise den.'; } };
+  if (carry) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${carryName}`, run: () => { eatT = 1.6; return null; } };
+  for (const c of myCars) if (near2(c.car.position.x, c.car.position.z, 3.2)) return { text: `E: Kør ${c.name === 'Din bil' ? 'din bil' : 'bilen'}`, run: () => {
+    standUp(); driving = c; c.speed = 0; player.position.set(c.car.position.x, c.car.position.y + 0.9, c.car.position.z); c.cols.forEach((k) => { k.off = true; }); playerFig.visible = false; camYaw = c.car.rotation.y + Math.PI;
+    return c.name === 'Din bil' ? 'Du startede din bil med nøglen. W/S: gas og bremse, A/D: styr.' : 'Du kører bilen. W/S: gas og bremse, A/D: styr.';
+  } };
   let best = null, bd = 1.8;
   for (const p of pois) if (p.counter) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
-  if (best) { const c = best.counter; return { text: `E: Køb ${c.what}`, run: () => { carry = best.counter.item === 'food' && best.place === 'caféen' ? 'food' : c.item; holdItem(playerFig, carry); return `Du købte ${c.what}. Tryk E for at nyde det.`; } }; }
+  if (best) { const c = best.counter; return { text: `E: Køb ${c.what}`, run: () => { take(c.item, c.name); return `Du købte ${c.what}. Tryk E for at nyde det.`; } }; }
   bd = 1.5;
-  for (const list of [pois, beachPois]) for (const p of list) if (p.seat && !p.occupied) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
+  for (const list of [pois, beachPois, playerHome.seats]) for (const p of list) if (p.seat && !p.occupied) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
   if (best) return { text: best.lie ? 'E: Læg dig' : 'E: Sæt dig', run: () => { seat = best; best.occupied = 'player'; vel.set(0, 0, 0); return null; } };
   return null;
 }
@@ -193,7 +228,25 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  if (playing && (transit.riding() || seat)) {
+  if (playing && driving) {
+    const c = driving, car = c.car;
+    car.position.x = player.position.x; car.position.z = player.position.z;   // trafikken kan skubbe
+    const maxV = keys.run ? 30 : 20;
+    if (keys.fwd) c.speed += 14 * dt; else if (keys.back) c.speed -= (c.speed > 0 ? 26 : 8) * dt; else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 6 * dt);
+    c.speed = Math.max(-7, Math.min(maxV, c.speed));
+    const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    car.rotation.y += steer * dt * 1.9 * Math.max(-1, Math.min(1, c.speed / 6));
+    const ox = car.position.x, oz = car.position.z;
+    car.position.x += Math.sin(car.rotation.y) * c.speed * dt; car.position.z += Math.cos(car.rotation.y) * c.speed * dt;
+    const wantX = car.position.x, wantZ = car.position.z;
+    pushOut(car.position, 1.3); clampWorld(car.position);
+    if (Math.hypot(car.position.x - wantX, car.position.z - wantZ) > 0.05) c.speed *= 0.6;            // bump
+    if (groundAt(car.position.x, car.position.z) < WATER_Y + 0.1) { car.position.x = ox; car.position.z = oz; c.speed = 0; }  // ikke ud i vandet
+    car.position.y = groundAt(car.position.x, car.position.z) + 0.04;
+    player.position.set(car.position.x, car.position.y + 0.9, car.position.z); player.rotation.y = car.rotation.y;
+    if (!dragging) { let d = car.rotation.y + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * 2.5); }
+    vel.set(0, 0, 0); onGround = true;
+  } else if (playing && (transit.riding() || seat)) {
     if (seat && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) standUp();
     if (seat) { player.position.set(seat.x, floorAt(seat.x, seat.z) + 0.7, seat.z); player.rotation.y = seat.face; }
     vel.set(0, 0, 0); onGround = true;
@@ -246,10 +299,15 @@ renderer.setAnimationLoop(() => {
     const { arms, head } = playerFig.userData;
     playerFig.rotation.x = 0; playerFig.position.z = 0;
     if (seat?.lie) { playerFig.rotation.x = -1.35; playerFig.position.y = -0.7 + (seat.lieH || 0.6); playerFig.position.z = 0.85; arms[0].rotation.x = arms[1].rotation.x = 0.3; }
-    else if (seat || transit.riding() === 'bus') { playerFig.position.y = -1.08; arms[0].rotation.x = arms[1].rotation.x = -0.9; }
-    if (eatT > 0) { eatT -= dt; arms[1].rotation.x = -2.5; head.rotation.x = -0.15; if (eatT <= 0) { eatT = 0; head.rotation.x = 0; toast(`Mmm! ${ITEM_NAMES[carry][0].toUpperCase()}${ITEM_NAMES[carry].slice(1)} var lækker.`); carry = null; holdItem(playerFig, null); } }
+    else if (seat || transit.riding() === 'bus') { playerFig.position.y = -0.7 + (seat ? (seat.sh ?? 0.4) : 0.5) - 0.1; arms[0].rotation.x = arms[1].rotation.x = -0.7; }
+    if (eatT > 0) { eatT -= dt; arms[1].rotation.x = -2.5; head.rotation.x = -0.15; if (eatT <= 0) { eatT = 0; head.rotation.x = 0; toast(`Mmm! ${carryName[0].toUpperCase()}${carryName.slice(1)} var lækker.`); carry = null; holdItem(playerFig, null); } }
     else if (carry) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
-    player.userData.riding = !!transit.riding();
+    player.userData.riding = !!(transit.riding() || driving);
+    const umb = weather.rain > 0.3 && !insideBuilding(player.position.x, player.position.z) && !driving && transit.riding() !== 'train' && player.position.y > SWIM_Y + 0.8;
+    playerFig.userData.umbrella.visible = umb; if (umb && !carry && !seat) { arms[1].rotation.x = -0.5; arms[1].rotation.z = 0.6; } else arms[1].rotation.z = 0.25;
+    // dit hus: døren glider til side
+    { const D = playerHome.door; D.t += ((D.open ? 1 : 0) - D.t) * Math.min(1, dt * 4); D.panel.position.z = D.z + D.t * 2.9; D.col.off = D.open; }
+    if (sleepT > 0) { sleepT -= dt; if (sleepT < 1.1 && $('fade').classList.contains('show')) { $('fade').classList.remove('show'); weatherFx.set('sol'); toast('Du sov godt! Det er en ny dag, og solen skinner.'); } }
     toast(transit.update(dt, t, player, playerFig));
     action = currentAction();
     $('prompt').textContent = action ? action.text : '';
@@ -275,6 +333,7 @@ renderer.setAnimationLoop(() => {
 
   fruits.forEach((f, i) => { f.rotation.y += dt * 1.5; f.position.y = f.userData.baseY + Math.sin(t * 2 + i) * 0.25; });
   updaters.forEach((u) => u(dt, t));
+  weatherFx.update(dt, t, camera);
   updateNPCs(dt, t, player);
   if (!playing) transit.update(dt, t, player, playerFig);
   updateCity(dt, t, player);
@@ -282,7 +341,7 @@ renderer.setAnimationLoop(() => {
 
   // kamera der følger, men ikke går under jorden, og som bliver under loftet indenfor
   const inside = insideBuilding(player.position.x, player.position.z);
-  const dist = inside ? Math.min(camDist, 6.5) : camDist;
+  const dist = inside ? Math.min(camDist, 6.5) : driving ? Math.max(camDist, 13) : camDist;
   let cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
   let cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
   if (inside) { cx = Math.min(inside.rect.maxX - 0.6, Math.max(inside.rect.minX + 0.6, cx)); cz = Math.min(inside.rect.maxZ - 0.6, Math.max(inside.rect.minZ + 0.6, cz)); }
@@ -333,4 +392,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { player, transit, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

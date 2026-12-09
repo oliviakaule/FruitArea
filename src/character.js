@@ -23,6 +23,9 @@ const foodGeo = new THREE.SphereGeometry(0.11, 12, 8);
 const foodMat = new THREE.MeshPhysicalMaterial({ color: 0xff3b3b, roughness: 0.15, clearcoat: 1 });
 const coneGeo = new THREE.ConeGeometry(0.07, 0.22, 10); const coneMat = new THREE.MeshStandardMaterial({ color: 0xe8c07a });
 const scoopGeo = new THREE.SphereGeometry(0.09, 12, 8); const scoopMat = new THREE.MeshPhysicalMaterial({ color: 0xff9ad0, roughness: 0.3, clearcoat: 0.5 });
+const umbGeo = new THREE.SphereGeometry(0.85, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2.4);
+const umbMats = [0x5fd3ff, 0xff8ac8, 0x9be83a, 0xffd21e, 0xa45cff].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+const stickGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6); const stickMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
 export function holdItem(fig, name) { Object.entries(fig.userData.items).forEach(([k, m]) => { m.visible = k === name; }); }
 
 export function makeFigure(color) {
@@ -57,7 +60,12 @@ export function makeFigure(color) {
   const cone = new THREE.Mesh(coneGeo, coneMat); cone.rotation.x = Math.PI; const scoop = new THREE.Mesh(scoopGeo, scoopMat); scoop.position.y = 0.17;
   items.ice.add(cone, scoop);
   Object.values(items).forEach((m) => { m.visible = false; hand.add(m); });
-  fig.userData = { head, arms, items };
+  // paraply til regnvejr (holdes over hovedet)
+  const umbrella = new THREE.Group();
+  const canopy = new THREE.Mesh(umbGeo, umbMats[Math.floor(Math.random() * umbMats.length)]); canopy.position.y = 2.35;
+  const stick = new THREE.Mesh(stickGeo, stickMat); stick.position.y = 1.6;
+  umbrella.add(canopy, stick); umbrella.position.set(0.55, 0, 0.15); umbrella.visible = false; fig.add(umbrella);
+  fig.userData = { head, arms, items, umbrella };
   return fig;
 }
 

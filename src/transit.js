@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeFigure } from './character.js';
 import { CITY } from './terrain.js';
-import { BUS_STOPS, STATIONS, trainState, trackPos, TRAIN_PER, CAR_GAP, TRACK_H, blockers } from './city.js';
+import { BUS_STOPS, STATIONS, trains, trackPos, TRAIN_PER, CAR_GAP, TRACK_H, blockers } from './city.js';
 
 const Y = CITY.y;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -81,9 +81,22 @@ export function buildTransit(scene) {
     mesh.rotation.y = busAt(s).ang;
     return { mesh, s, speed: 0, dwell: 0, next: next < 0 ? 0 : next, at: null };
   });
-  const train = { speed: 0, dwell: 4, next: 0, at: 0 };
-  trainState.s = STATIONS[0].s + CAR_GAP;
-  const ride = { kind: null, bus: null, leave: false };
+  // to tog, et halvt kredsløb fra hinanden; de kører i samme takt og indhenter aldrig hinanden
+  const tl = trains.map((st, i) => { const k = i * 2; st.s = STATIONS[k].s + CAR_GAP; return { st, speed: 0, dwell: 4, next: k, at: k }; });
+  // afgangstavler ved stationerne
+  const boards = STATIONS.map((S) => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicMaterial({ map: tex }));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 0.15), white); back.position.z = -0.09;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2), white); post.position.y = -1.6;
+    const g = new THREE.Group(); g.add(m, back, post);
+    const x = S.hall[0] - S.inner[0] * 1.6 + S.along[0] * 5.6, z = S.hall[1] - S.inner[1] * 1.6 + S.along[1] * 5.6;
+    g.position.set(x, Y + 2.7, z); g.rotation.y = Math.atan2(S.inner[0], S.inner[1]); scene.add(g);
+    return { g: c.getContext('2d'), tex, last: '' };
+  });
+  let boardT = 0;
+  const ride = { kind: null, bus: null, train: null, leave: false };
   const busSeat = new THREE.Vector3(0.65, 1.5, 0.8);
   const tmp = new THREE.Vector3();
 
@@ -115,22 +128,22 @@ export function buildTransit(scene) {
       }
     }
   }
-  function updateTrain(dt) {
+  function updateTrain(train, dt) {
     if (train.dwell > 0) {
       train.dwell -= dt;
       if (train.dwell <= 0) { train.at = null; train.next = (train.next + 1) % STATIONS.length; }
       return;
     }
-    const rem = (STATIONS[train.next].s + CAR_GAP - trainState.s + TRAIN_PER) % TRAIN_PER;
+    const rem = (STATIONS[train.next].s + CAR_GAP - train.st.s + TRAIN_PER) % TRAIN_PER;
     const vmax = Math.min(15, Math.sqrt(2 * 2 * rem) + 0.6);
     train.speed += clamp(vmax - train.speed, -6 * dt, 2.5 * dt);
     const ds = Math.min(rem, Math.max(0, train.speed) * dt);
-    trainState.s = (trainState.s + ds) % TRAIN_PER;
+    train.st.s = (train.st.s + ds) % TRAIN_PER;
     if (rem - ds < 0.05) { train.dwell = 9; train.speed = 0; train.at = train.next; }
   }
-  function trainEta(i) {
+  function etaOf(train, i) {
     if (train.at === i) return 0;
-    let s = trainState.s, t = train.dwell > 0 ? train.dwell : 0, k = train.at !== null ? (train.at + 1) % 4 : train.next;
+    let s = train.st.s, t = train.dwell > 0 ? train.dwell : 0, k = train.at !== null ? (train.at + 1) % 4 : train.next;
     for (let n = 0; n < 4; n++) {
       const rem = (STATIONS[k].s + CAR_GAP - s + TRAIN_PER) % TRAIN_PER;
       t += rem / 11; s = STATIONS[k].s + CAR_GAP;
@@ -139,28 +152,42 @@ export function buildTransit(scene) {
     }
     return t;
   }
+  const trainEta = (i) => Math.min(...tl.map((tr) => etaOf(tr, i)));
+  const trainAt = (i) => tl.find((tr) => tr.at === i);
+  function drawBoards(dt) {
+    boardT -= dt; if (boardT > 0) return; boardT = 0.5;
+    STATIONS.forEach((S, i) => {
+      const e = trainEta(i), txt = e < 0.5 ? 'Toget holder her' : `Næste tog: ${Math.ceil(e)} s`;
+      const b = boards[i]; if (b.last === txt) return; b.last = txt;
+      const g = b.g; g.fillStyle = '#062a4a'; g.fillRect(0, 0, 256, 128);
+      g.fillStyle = '#9be83a'; g.font = '600 26px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(`Station ${S.name}`, 128, 40);
+      g.fillStyle = '#ffb21e'; g.font = '600 28px "Segoe UI", system-ui, sans-serif'; g.fillText(txt, 128, 92);
+      b.tex.needsUpdate = true;
+    });
+  }
   function getOff(player) {
     if (ride.kind === 'bus') { const st = ride.bus.at; player.position.set(st.walk[0], Y + 0.7, st.walk[1]); }
-    else { const st = STATIONS[train.at]; player.position.set(st.ground[0], Y + 0.7, st.ground[1]); }
-    const where = ride.kind === 'bus' ? `Du stod af ved ${ride.bus.at.name}.` : `Du stod af ved Station ${STATIONS[train.at].name}.`;
-    ride.kind = null; ride.bus = null; ride.leave = false;
+    else { const st = STATIONS[ride.train.at]; player.position.set(st.ground[0], Y + 0.7, st.ground[1]); }
+    const where = ride.kind === 'bus' ? `Du stod af ved ${ride.bus.at.name}.` : `Du stod af ved Station ${STATIONS[ride.train.at].name}.`;
+    ride.kind = null; ride.bus = null; ride.train = null; ride.leave = false;
     return where;
   }
 
   return {
-    buses, train, stops,
+    buses, trains: tl, stops, trainEta,
     riding: () => ride.kind,
     update(dt, t, player, fig) {
       buses.forEach((b) => updateBus(b, dt, player));
-      updateTrain(dt);
+      tl.forEach((tr) => updateTrain(tr, dt));
+      drawBoards(dt);
       if (ride.kind === 'bus') {
         tmp.copy(busSeat); ride.bus.mesh.localToWorld(tmp);
         player.position.set(tmp.x, tmp.y + 0.7, tmp.z); player.rotation.y = ride.bus.mesh.rotation.y;
         if (ride.leave && ride.bus.at) return getOff(player);
       } else if (ride.kind === 'train') {
-        const p = trackPos(trainState.s - CAR_GAP);
+        const p = trackPos(ride.train.st.s - CAR_GAP);
         player.position.set(p.x, Y + TRACK_H + 1.6, p.z); player.rotation.y = p.ang;
-        if (ride.leave && train.at !== null) return getOff(player);
+        if (ride.leave && ride.train.at !== null) return getOff(player);
       }
       fig.visible = ride.kind !== 'train';
       return null;
@@ -174,6 +201,7 @@ export function buildTransit(scene) {
         return { text: `E: Stå af ved næste stop (${stops[ride.bus.next].name})`, run: () => { ride.leave = true; return `Du står af ved ${stops[ride.bus.next].name}.`; } };
       }
       if (ride.kind === 'train') {
+        const train = ride.train;
         if (train.at !== null) return { text: `E: Stå af ved Station ${STATIONS[train.at].name}`, run: () => getOff(player) };
         if (ride.leave) return { text: `Du står af ved Station ${STATIONS[train.next].name}` };
         return { text: `E: Stå af ved Station ${STATIONS[train.next].name}`, run: () => { ride.leave = true; return `Du står af ved Station ${STATIONS[train.next].name}.`; } };
@@ -185,8 +213,9 @@ export function buildTransit(scene) {
       }
       for (let i = 0; i < STATIONS.length; i++) {
         const st = STATIONS[i];
-        if (Math.hypot(P.x - st.ground[0], P.z - st.ground[1]) > 3) continue;
-        if (train.at === i) return { text: 'E: Tag elevatoren op og hop på toget', run: () => { ride.kind = 'train'; ride.leave = false; return `Du sidder i toget fra Station ${st.name}. Tryk E for at stå af.`; } };
+        if (Math.hypot(P.x - st.ground[0], P.z - st.ground[1]) > 3.5 && Math.hypot(P.x - st.hall[0], P.z - st.hall[1]) > 5.5) continue;
+        const tr = trainAt(i);
+        if (tr) return { text: 'E: Tag elevatoren op og hop på toget', run: () => { ride.kind = 'train'; ride.train = tr; ride.leave = false; return `Du sidder i toget fra Station ${st.name}. Tryk E for at stå af.`; } };
         return { text: `Station ${st.name}: toget kommer om ca. ${Math.max(1, Math.round(trainEta(i)))} s` };
       }
       return null;

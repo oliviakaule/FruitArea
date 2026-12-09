@@ -176,7 +176,7 @@ export function addTrees(scene, spots) {
     const tr = new THREE.InstancedMesh(v.trunk, trunkMat, mine.length), cr = new THREE.InstancedMesh(v.crown, crownMat, mine.length);
     tr.castShadow = cr.castShadow = true;
     mine.forEach(([x, y, z, sc], i) => {
-      m.compose(p.set(x, y - 0.1, z), q.setFromAxisAngle(up, rand(0, 6.28)), s.setScalar(sc));
+      m.compose(p.set(x, y - 0.1, z), q.setFromAxisAngle(up, rand(0, 6.28)), s.set(sc * 1.25, sc * 1.75, sc * 1.25));
       tr.setMatrixAt(i, m); cr.setMatrixAt(i, m);
     });
     scene.add(tr, cr);

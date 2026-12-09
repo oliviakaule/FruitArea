@@ -12,7 +12,11 @@ NPC'erne har et hverdagsliv: de shopper, køber kakao, is og frugt og sætter si
 
 Uden for byen ligger bakkede enge med en flod og en bro. Find alle 40 frugter. Pilen øverst viser vej til den nærmeste.
 
-Du kan selv gøre mange af de samme ting med **E**: hoppe på og af bussen og toget, sætte dig, lægge dig i en liggestol, købe og spise eller drikke. På dybt vand svømmer du.
+Alle bygninger bruges til noget: Hotel Boblen, Biblioteket, Skolen, Biografen og boligerne Himmelhuset, Havehuset og Boblehusene, hvor alle NPC'erne bor. I **Madgaden** ligger seks madboder (pizza, bageri, sushi, juice, burger og nudler) med personale bag disken, og der står også personale i caféen og mallens butikker. To tog kører rundt, og stationerne har venteplads, bænke og afgangstavle. En gang imellem regner det; vejret står øverst på skærmen, og NPC'erne finder paraplyen frem.
+
+Du har dit **eget hus** i den vestlige del af byen, som du låser op med din nøgle, og din egen bil holder ude foran. Der står også biler ved kontoret og ved stranden, som du kan køre.
+
+Du kan selv gøre mange af de samme ting med **E**: hoppe på og af bussen og toget, køre bil, låse dit hus op, sove i din seng, sætte dig, lægge dig i en liggestol, købe og spise eller drikke. På dybt vand svømmer du.
 
 Tip: Tilføj `#mall`, `#cafe`, `#kontor`, `#lejlighed` eller `#strand` til adressen for at starte et af de steder.
 
