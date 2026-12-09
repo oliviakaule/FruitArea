@@ -1,13 +1,30 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; }
-canvas { display: block; }
-#hud {
-  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-  padding: 8px 24px; border-radius: 999px;
-  font: 600 22px "Segoe UI", system-ui, sans-serif; color: #fff;
-  background: linear-gradient(to bottom, rgba(255,255,255,0.65), rgba(120,200,255,0.35));
-  border: 1px solid rgba(255,255,255,0.8);
-  box-shadow: 0 4px 16px rgba(0,90,160,0.3);
-  text-shadow: 0 1px 3px rgba(0,80,150,0.6);
-  backdrop-filter: blur(6px);
-  pointer-events: none;
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; font-family: "Segoe UI", "Trebuchet MS", system-ui, sans-serif; }
+canvas { display: block; touch-action: none; }
+.glass {
+  background: linear-gradient(to bottom, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.35) 50%, rgba(140,210,255,0.35) 51%, rgba(200,240,255,0.55) 100%);
+  border: 1px solid rgba(255,255,255,0.9);
+  box-shadow: 0 6px 20px rgba(0,90,160,0.3), inset 0 1px 0 #fff;
+  backdrop-filter: blur(8px);
 }
+#hud { position: fixed; top: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; pointer-events: none; }
+.pill { display: flex; gap: 10px; align-items: baseline; padding: 6px 20px; border-radius: 999px; color: #fff; text-shadow: 0 1px 3px rgba(0,70,140,0.7);
+  background: linear-gradient(to bottom, rgba(255,255,255,0.7), rgba(255,255,255,0.3) 50%, rgba(90,190,255,0.4) 51%, rgba(170,230,255,0.6));
+  border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 6px 20px rgba(0,90,160,0.3); }
+.pill span { font-size: 14px; opacity: 0.9; }
+.pill b { font-size: 26px; min-width: 2ch; text-align: right; }
+#overlay { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(255,255,255,0.25), rgba(0,90,160,0.35)); }
+#overlay.hidden { display: none; }
+.card { max-width: min(440px, 90vw); padding: 28px 32px; border-radius: 28px; text-align: center; color: #06406b;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.85), rgba(225,245,255,0.7)); border: 1px solid #fff; box-shadow: 0 20px 50px rgba(0,70,140,0.35); backdrop-filter: blur(10px); }
+.card h1 { margin: 0 0 8px; font-size: 48px; line-height: 1.05; color: #fff; text-shadow: 0 2px 0 #3aa0e8, 0 4px 14px rgba(0,90,180,0.5); }
+.card p { font-size: 17px; line-height: 1.5; }
+.card .keys { font-size: 13px; opacity: 0.8; margin-bottom: 0; }
+#start { font: 600 20px inherit; font-family: inherit; color: #fff; padding: 12px 36px; min-height: 48px; border-radius: 999px; cursor: pointer; text-shadow: 0 1px 2px rgba(0,80,0,0.6);
+  border: 1px solid #fff; background: linear-gradient(to bottom, #b8f58a 0%, #6fd14f 50%, #45b52a 51%, #7fe05a 100%); box-shadow: 0 6px 18px rgba(40,140,20,0.45), inset 0 1px 0 #fff; }
+#start:hover { filter: brightness(1.08); }
+#start:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#touch { position: fixed; bottom: 16px; left: 16px; right: 16px; display: none; gap: 8px; }
+#touch button { width: 56px; height: 56px; border-radius: 50%; font-size: 20px; color: #fff; border: 1px solid #fff;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.7), rgba(90,190,255,0.6)); box-shadow: 0 4px 12px rgba(0,90,160,0.3); touch-action: none; }
+#touch .jump { margin-left: auto; width: 80px; height: 80px; font-size: 18px; }
+@media (pointer: coarse) { #touch { display: flex; align-items: flex-end; } }

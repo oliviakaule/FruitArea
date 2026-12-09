@@ -2,7 +2,14 @@
 
 Et 3D-spil i **Frutiger Aero**-stil: blanke bobler, klar himmel, vand og frisk grøn natur.
 
-Spillet er under udvikling. Lige nu er der en grundscene med en græsø, vand og svævende bobler, som man kan dreje rundt om med musen.
+Du styrer en blank boble-figur, der hopper mellem svævende græsøer over vandet. Saml så meget frugt som muligt på 90 sekunder. Falder du i vandet, starter du forfra på midten og mister 3 sekunder.
+
+## Styring
+
+- Bevæg: WASD eller piletaster
+- Hop: mellemrum
+- Kamera: træk med musen
+- På telefon/tablet: knapperne nederst på skærmen
 
 ## Kom i gang
 
