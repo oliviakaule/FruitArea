@@ -1,0 +1,13 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; }
+canvas { display: block; }
+#hud {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  padding: 8px 24px; border-radius: 999px;
+  font: 600 22px "Segoe UI", system-ui, sans-serif; color: #fff;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.65), rgba(120,200,255,0.35));
+  border: 1px solid rgba(255,255,255,0.8);
+  box-shadow: 0 4px 16px rgba(0,90,160,0.3);
+  text-shadow: 0 1px 3px rgba(0,80,150,0.6);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
