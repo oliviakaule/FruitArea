@@ -48,3 +48,6 @@ canvas { display: block; touch-action: none; }
 #fade { position: fixed; inset: 0; background: #06203a; opacity: 0; pointer-events: none; transition: opacity .9s; z-index: 4; }
 #fade.show { opacity: 1; }
 #weather { min-width: 0; }
+#hud { flex-wrap: wrap; padding: 0 150px; }
+#hud .pill { padding: 5px 14px; }
+@media (max-width: 760px) { #hud { padding: 0 8px; justify-content: flex-start; } #quality { top: auto; bottom: 150px; } }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY } from './terrain.js';
 import { addTrees } from './details.js';
+import { glowMats } from './weather.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -56,7 +57,9 @@ const FACADES = [
 function facadeMat(w, h) {
   const t = pick(FACADES).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(Math.max(1, Math.round(w / 8)), h / 30);
-  return new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.35, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.6 });
+  const m = new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.35, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.6, emissive: 0xffe8b0, emissiveMap: t, emissiveIntensity: 0 });
+  glowMats.push({ mat: m, day: 0, night: 0.55 });   // lys i vinduerne om natten
+  return m;
 }
 
 // ---------- Reklamer (opdigtede) ----------
@@ -99,8 +102,10 @@ function makeScreen(wid, hei, start = 0) {
 
 // ---------- Kollision ----------
 export const colliders = [];  // { type:'circle', x, z, r } eller { type:'box', minX, maxX, minZ, maxZ }
-const boxCol = (cx, cz, hw, hd) => colliders.push({ type: 'box', minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd });
-const circCol = (x, z, r) => colliders.push({ type: 'circle', x, z, r });
+let colY = null;   // når sat: kollisioner gælder kun i denne højde (fx en lejlighed oppe i et tårn)
+const yr = () => (colY ? { y0: colY[0], y1: colY[1] } : {});
+const boxCol = (cx, cz, hw, hd) => colliders.push({ type: 'box', minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd, ...yr() });
+const circCol = (x, z, r) => colliders.push({ type: 'circle', x, z, r, ...yr() });
 // Kollisioner slås op i et gitter, så hver figur kun tjekker tingene tæt på sig (mindre lag)
 const CELL = 8, grid = new Map(); let gridN = -1;
 const key = (i, j) => i * 100003 + j;
@@ -119,7 +124,7 @@ export const markCollidersDirty = () => { gridN = -1; };
 export function pushOut(p, rad) {
   if (gridN !== colliders.length) buildGrid();
   for (const c of grid.get(key(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) || EMPTY) {
-    if (c.off) continue;
+    if (c.off || (c.y0 !== undefined && (p.y < c.y0 || p.y > c.y1))) continue;
     if (c.type === 'circle') {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + rad;
       if (d < min && d > 1e-4) { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
@@ -138,7 +143,7 @@ export function pushOut(p, rad) {
 // Krydser en lige linje en bygning? (til NPC'ernes vejvalg)
 export function segmentBlocked(ax, az, bx, bz) {
   for (const c of colliders) {
-    if (c.off || c.type !== 'box' || (c.maxX - c.minX < 2 && c.maxZ - c.minZ < 2)) continue;
+    if (c.off || (c.y0 !== undefined && c.y0 > 3) || c.type !== 'box' || (c.maxX - c.minX < 2 && c.maxZ - c.minZ < 2)) continue;
     const minX = c.minX - 0.8, maxX = c.maxX + 0.8, minZ = c.minZ - 0.8, maxZ = c.maxZ + 0.8;
     let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
     const clip = (p, q) => { if (Math.abs(p) < 1e-9) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
@@ -341,7 +346,8 @@ function buildStreets(scene) {
   const clear = ([u, v]) => !(u > -94 && u < -79 && v > -47 && v < -33);
   for (const list of [lampSpots, treeSpots]) { const keep = list.filter(clear); list.length = 0; list.push(...keep); }
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 5, 8), M.white, lampSpots.length);
-  const globe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 16, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xcff4ff, emissiveIntensity: 1.4 }), lampSpots.length);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2c8, emissiveIntensity: 1.4 }); glowMats.push({ mat: lampMat, day: 1.2, night: 4 });
+  const globe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 16, 8), lampMat, lampSpots.length);
   const m4 = new THREE.Matrix4();
   lampSpots.forEach(([u, v], i) => { const [x, z] = W(u, v); circCol(x, z, 0.2); m4.makeTranslation(x, Y + 2.5, z); pole.setMatrixAt(i, m4); m4.makeTranslation(x, Y + 5.2, z); globe.setMatrixAt(i, m4); });
   scene.add(pole, globe);
@@ -462,10 +468,15 @@ function kiosks(scene) {
   });
   B.flush(scene);
   [-55, -33, 33, 55].forEach((u) => cafeTable(scene, u, V, 'Madgaden', undefined, 'gade'));
+  // pizzabud søges: et lille skilt ved Pizzeria Boble
+  { const [x, z] = W(-70.6, 85.2); const sg = signMesh('Bud søges'); sg.scale.setScalar(0.45); sg.position.set(x, Y + 2.3, z); scene.add(sg);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2), M.white); pole.position.set(x, Y + 1, z); scene.add(pole);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 28), M.lime); ring.rotation.x = -Math.PI / 2; ring.position.set(x, Y + 0.06, z + 1.2); scene.add(ring);
+    jobSpots.pizza = [x, z + 1.2]; }
 }
 
 // ---------- Dit eget hus (låst, du har nøglen) ----------
-export const playerHome = { seats: [], bed: null, fridge: null, door: null };
+export const playerHome = { seats: [], beds: [], fridges: [], door: null };
 function playerHouse(scene) {
   const U = -86.5, V = -40, w = 11, d = 10;
   hollow(scene, { id: 'home', name: 'Dit hus', u: U, v: V, w, d, h: 4.2, door: 'e', doorW: 3 });
@@ -482,7 +493,7 @@ function playerHouse(scene) {
   B.box(M.white, -90.6, 0.25, -42.6, 2.2, 0.5, 2.6); B.box(C(0xffffff), -90.6, 0.6, -42.6, 2.1, 0.2, 2.5); B.box(blue, -90.6, 0.73, -42.2, 2.15, 0.08, 1.7);
   B.box(M.white, -90.6, 0.9, -43.95, 2.3, 1.3, 0.15); B.ball(C(0xffffff), -90.6, 0.8, -43.5, 0.35, 1.6, 0.45, 0.8);
   boxCol(...W(-90.6, -42.6), 1.1, 1.3);
-  playerHome.bed = W(-90.6, -42.6);
+  playerHome.beds.push(W(-90.6, -42.6));
   // sofa og tv
   B.box(M.white, -84, 0.3, -36.2, 3, 0.6, 1); B.box(C(0x9be83a), -84, 0.65, -36.2, 2.9, 0.15, 0.9); B.box(C(0x9be83a), -84, 1.0, -35.75, 3, 0.7, 0.25);
   boxCol(...W(-84, -36.2), 1.5, 0.5);
@@ -495,11 +506,138 @@ function playerHouse(scene) {
   B.box(M.white, -91.4, 0.5, -37.5, 1, 1, 3.4); B.box(M.lime, -91.4, 1.03, -37.5, 1.04, 0.06, 3.44);
   B.box(M.white, -91.4, 1.1, -35.6, 1, 2.2, 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), -90.88, 1.3, -35.6, 0.04, 0.8, 0.05);
   boxCol(...W(-91.4, -36.9), 0.5, 2.2);
-  playerHome.fridge = W(-90.2, -35.8);
+  playerHome.fridges.push(W(-90.2, -35.8));
   plantPot(scene, -82.2, -44.2, 0.5); plantPot(scene, -91, -40, 0.45);
   for (let k = 0; k < 3; k++) B.ball(C(0xffffff, { emissive: [0xff8ac8, 0x5fd3ff, 0x9be83a][k], emissiveIntensity: 0.8 }), -88 + k * 2, 3.6, -40, 0.28);
   B.flush(scene);
 }
+
+// ---------- Parken: blomsterbede og gartnernes skur ----------
+export const flowerBeds = [];   // [x, z] for hvert bed (parkpasserne vander dem, og du kan få job som gartner)
+export const jobSpots = {};     // hvor man kan få et job: { garden:[x,z], pizza:[x,z] }
+function parkGarden(scene) {
+  const B = batcher();
+  const soil = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 });
+  const cols = [0xff4fa3, 0xffd21e, 0xff8a1e, 0xa45cff, 0xffffff, 0xff3b3b].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.3, clearcoat: 0.6 }));
+  [[7.4, 57.4], [-7.4, 57.4], [7.4, 42.6], [-7.4, 42.6], [0, 34.8], [0, 65.2]].forEach(([u, v]) => {
+    B.cyl(M.white, u, 0.2, v, 1.6, 1.7, 0.4, 28); B.cyl(soil, u, 0.41, v, 1.45, 1.45, 0.04, 28);
+    for (let k = 0; k < 16; k++) { const a = rand(0, 6.28), r = rand(0, 1.3); B.ball(pick(cols), u + Math.cos(a) * r, 0.62 + rand(0, 0.15), v + Math.sin(a) * r, 0.14); B.cyl(M.leaf, u + Math.cos(a) * r, 0.5, v + Math.sin(a) * r, 0.02, 0.02, 0.2, 4); }
+    const [x, z] = W(u, v); circCol(x, z, 1.7); flowerBeds.push([x, z]);
+  });
+  // gartnerskur
+  B.box(M.wood, -14, 1.3, 44, 3.2, 2.6, 3); B.box(M.lime, -14, 2.75, 44, 3.6, 0.3, 3.4); B.box(M.dark, -12.38, 1, 44, 0.05, 2, 1.2);
+  B.box(M.white, -12.3, 0.6, 46, 0.6, 1.2, 0.6); B.cyl(M.lime, -12.3, 1.3, 46, 0.25, 0.2, 0.3);
+  boxCol(...W(-14, 44), 1.7, 1.6);
+  const sign = signMesh('Parkens Gartnere'); const [sx, sz] = W(-12.3, 44); sign.position.set(sx + 0.1, Y + 3.3, sz); sign.rotation.y = Math.PI / 2; sign.scale.setScalar(0.5); scene.add(sign);
+  jobSpots.garden = W(-11.6, 44);
+  { const [x, z] = jobSpots.garden; const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 28), M.lime); ring.rotation.x = -Math.PI / 2; ring.position.set(x, Y + 0.06, z); scene.add(ring); }
+  B.flush(scene);
+}
+
+// ---------- Lejlighedstårn med lobby, reception og elevatorer ----------
+export const elevators = [];   // { name, lobby:[x,z], flat:[x,z], floorY } til spilleren
+function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat }) {
+  const LH = 6;
+  const b = hollow(scene, { id, name, u, v, w, d, h: LH, door, doorW: 4 });
+  const [cx, cz] = W(u, v), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[door];
+  const back = [-dir[0], -dir[1]], side = [dir[1], -dir[0]];
+  const at = (f, s2) => [u + back[0] * f + side[0] * s2, v + back[1] * f + side[1] * s2];   // f: ind mod bagvæggen, s2: til siden
+  const depth = (Math.abs(dir[0]) ? w : d) / 2, wide = (Math.abs(dir[0]) ? d : w) / 2;
+  const rotFace = Math.atan2(dir[0], dir[1]);   // vender mod døren
+  const B = batcher();
+  colY = [-5, Y + LH];
+  // reception med concierge
+  const [ru, rv] = at(depth * 0.1, -wide + 2.6);
+  B.box(M.white, ru, 0.55, rv, Math.abs(dir[0]) ? 1.2 : 3.2, 1.1, Math.abs(dir[0]) ? 3.2 : 1.2); B.box(M.lime, ru, 1.12, rv, Math.abs(dir[0]) ? 1.25 : 3.25, 0.06, Math.abs(dir[0]) ? 3.25 : 1.25);
+  boxCol(...W(ru, rv), Math.abs(dir[0]) ? 0.6 : 1.6, Math.abs(dir[0]) ? 1.6 : 0.6);
+  const [su, sv] = at(depth * 0.1 + 1.1, -wide + 2.6); poi('staff', name, su, sv, rotFace, { building: id });
+  // sofaer, planter og postkasser
+  [[-depth * 0.3, wide - 2.2]].forEach(([f, s2]) => {
+    const [pu, pv] = at(f, s2);
+    B.box(M.white, pu, 0.35, pv, Math.abs(dir[0]) ? 2.6 : 1, 0.7, Math.abs(dir[0]) ? 1 : 2.6);
+    B.box(new THREE.MeshPhysicalMaterial({ color: 0x5fd3ff, roughness: 0.3 }), pu + side[0] * 0.35, 0.85, pv + side[1] * 0.35, Math.abs(dir[0]) ? 2.6 : 0.3, 0.6, Math.abs(dir[0]) ? 0.3 : 2.6);
+    boxCol(...W(pu, pv), Math.abs(dir[0]) ? 1.3 : 0.5, Math.abs(dir[0]) ? 0.5 : 1.3);
+    [-0.6, 0.6].forEach((o) => { const [qu, qv] = [pu - side[0] * 0.2 + back[0] * o, pv - side[1] * 0.2 + back[1] * o]; poi('sit', `lobbyen i ${name}`, qu, qv, Math.atan2(-side[0], -side[1]), { seat: true, building: id, sh: 0.7 }); });
+  });
+  plantPot(scene, ...at(-depth + 2, -wide + 1.5), 0.7); plantPot(scene, ...at(-depth + 2, wide - 1.5), 0.7);
+  { const [mu, mv] = at(depth * 0.2, wide - 0.6); B.box(new THREE.MeshPhysicalMaterial({ color: 0xc8d8e8, metalness: 0.8, roughness: 0.15 }), mu, 1.3, mv, Math.abs(dir[0]) ? 2.4 : 0.4, 1.6, Math.abs(dir[0]) ? 0.4 : 2.4); }
+  // elevatorer ved bagvæggen
+  const steel = new THREE.MeshPhysicalMaterial({ color: 0xd0e0ee, metalness: 0.85, roughness: 0.12 });
+  [-1.8, 1.8].forEach((o) => {
+    const [eu, ev] = at(depth - 0.35, o);
+    B.box(steel, eu, 1.4, ev, Math.abs(dir[0]) ? 0.2 : 1.5, 2.8, Math.abs(dir[0]) ? 1.5 : 0.2);
+    B.box(M.lime, eu, 2.95, ev, Math.abs(dir[0]) ? 0.25 : 1.9, 0.15, Math.abs(dir[0]) ? 1.9 : 0.25);
+    const [lu, lv] = at(depth - 0.3, o); B.ball(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x9be83a, emissiveIntensity: 1.5 }), lu, 3.3, lv, 0.1);
+  });
+  const elevFront = W(...at(depth - 1.8, 0));
+  places.push({ name, kind: 'home', line: 'Jeg tager elevatoren hjem.', door: elevFront, building: id });
+  colY = null;
+  B.flush(scene);
+  // etagerne ovenpå
+  const fh = 3.4, base = LH + 0.6, bw = w - 2, bd = d - 2;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(bw, floors * fh, bd), facadeMat(w, floors * fh));
+  body.position.set(cx, Y + base + (floors * fh) / 2, cz); body.castShadow = true; scene.add(body);
+  const A = batcher();
+  for (let f = 1; f <= floors; f++) {
+    const y = base + f * fh;
+    A.box(M.white, u, y - 0.15, v, bw + 0.8, 0.3, bd + 0.8);
+    for (const sd of [-1, 1]) for (let k = 0; k < Math.floor(bw / 6); k++) {
+      const bu = u - bw / 2 + 3 + k * 6, bv = v + sd * (bd / 2 + 0.8);
+      A.box(M.white, bu, y - fh + 0.15, bv, 4.4, 0.3, 1.6); A.box(M.glass, bu, y - fh + 0.8, bv + sd * 0.78, 4.4, 1, 0.06); A.box(M.lime, bu, y - fh + 1.33, bv + sd * 0.78, 4.44, 0.08, 0.1);
+      if ((f + k) % 3 === 0) A.ball(M.leaf, bu + 1.5, y - fh + 0.7, bv, 0.45);
+    }
+  }
+  const top = base + floors * fh;
+  A.box(M.white, u, top + 0.3, v, w, 0.6, d); A.box(M.grass, u, top + 0.7, v, w - 2, 0.2, d - 2);
+  for (let k = 0; k < 6; k++) A.ball(M.leaf, u + rand(-bw / 2 + 1, bw / 2 - 1), top + 1.3, v + rand(-bd / 2 + 1, bd / 2 - 1), rand(0.6, 1.1));
+  A.flush(scene);
+  if (flat !== undefined) flatInside(scene, { u, v, bw, bd, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: elevFront, floorNo: flat + 1 });
+  return b;
+}
+// Din lejlighed oppe i tårnet: hele etagen, med glas hele vejen rundt og udsigt over byen
+function flatInside(scene, { u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo }) {
+  const [cx, cz] = W(u, v), hw = bw / 2 - 0.3, hd = bd / 2 - 0.3;
+  const rect = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
+  buildings.push({ id: 'flat', name: 'Din lejlighed', rect, ceil: floorY + fh0 - 0.3, floorY });
+  upperFloors.push({ rect, y: floorY });
+  colY = [floorY - 1.5, floorY + 5];
+  [[cx, rect.minZ, hw, 0.1], [cx, rect.maxZ, hw, 0.1], [rect.minX, cz, 0.1, hd], [rect.maxX, cz, 0.1, hd]].forEach(([x, z, a, b2]) => colliders.push({ type: 'box', minX: x - a, maxX: x + a, minZ: z - b2, maxZ: z + b2, y0: floorY - 1.5, y1: floorY + 5 }));
+  const B = batcher(), Yo = floorY - Y;
+  const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.25, clearcoat: 0.6, ...extra });
+  // indvendige glasruder og gulv
+  B.add(new THREE.MeshPhysicalMaterial({ color: 0xeef6fb, roughness: 0.05, clearcoat: 1 }), new THREE.BoxGeometry(bw - 0.4, 0.06, bd - 0.4).translate(cx, floorY + 0.03, cz));
+  [[0, -hd, bw - 0.4, 0.05], [0, hd, bw - 0.4, 0.05], [-hw, 0, 0.05, bd - 0.4], [hw, 0, 0.05, bd - 0.4]].forEach(([ox, oz, a, b2]) => B.add(M.glass, new THREE.BoxGeometry(a, 3, b2).translate(cx + ox, floorY + 1.5, cz + oz)));
+  B.add(new THREE.MeshStandardMaterial({ color: 0xf4f8fb, emissive: 0xdde8f0, emissiveIntensity: 0.7 }), new THREE.BoxGeometry(bw - 0.4, 0.05, bd - 0.4).translate(cx, floorY + 3.05, cz));   // loft
+  // elevator ved bagvæggen (samme side som i lobbyen)
+  const L = (f, s2) => [u + back[0] * f + side[0] * s2, v + back[1] * f + side[1] * s2];
+  const steel = C(0xd0e0ee, { metalness: 0.85, roughness: 0.12 });
+  const [eu, ev] = L(hd - 0.2, 0); B.box(steel, eu, Yo + 1.4, ev, Math.abs(back[0]) ? 0.2 : 1.6, 2.8, Math.abs(back[0]) ? 1.6 : 0.2);
+  B.box(M.lime, eu, Yo + 2.95, ev, Math.abs(back[0]) ? 0.25 : 2, 0.15, Math.abs(back[0]) ? 2 : 0.25);
+  const flatElev = W(...L(hd - 1.6, 0));
+  elevators.push({ name, lobby: lobbyElev, flat: flatElev, floorY, floorNo });
+  // stue: sofa, sofabord og stor skærm
+  const sofaAt = L(-1.5, -3.2);
+  B.box(M.white, ...[sofaAt[0], Yo + 0.3, sofaAt[1]], 3.4, 0.6, 3.4); B.box(C(0x5fd3ff), sofaAt[0], Yo + 0.65, sofaAt[1], 3.2, 0.15, 3.2);
+  boxCol(...W(...sofaAt), 1.7, 1.7);
+  [-0.9, 0.9].forEach((o) => { const [x, z] = W(...L(-1.5 - 0.9, -3.2 + o)); playerHome.seats.push({ x, z, face: Math.atan2(-back[0], -back[1]), seat: true, sh: 0.72, place: 'din sofa' }); });
+  B.cyl(C(0xbfeaff, { transparent: true, opacity: 0.7 }), sofaAt[0] + 2.8, Yo + 0.4, sofaAt[1] + 2.8, 0.8, 0.8, 0.08, 28);
+  const tv = makeScreen(3.6, 2, 6); const [tx, tz] = W(...L(-hd + 0.4, -3.2)); tv.position.set(tx, floorY + 1.6, tz); tv.rotation.y = Math.atan2(back[0], back[1]); scene.add(tv);
+  { const [x, z] = W(sofaAt[0], sofaAt[1]); const rug = new THREE.Mesh(new THREE.CircleGeometry(3, 40), C(0x2a8fd0)); rug.rotation.x = -Math.PI / 2; rug.position.set(x, floorY + 0.07, z); scene.add(rug); }
+  // soveplads
+  const bedAt = L(hd - 3, hw - 2.2);
+  B.box(M.white, bedAt[0], Yo + 0.25, bedAt[1], 2.4, 0.5, 2.4); B.box(C(0xffffff), bedAt[0], Yo + 0.6, bedAt[1], 2.3, 0.2, 2.3); B.box(C(0xff8ac8), bedAt[0], Yo + 0.73, bedAt[1], 2.32, 0.08, 1.6);
+  boxCol(...W(...bedAt), 1.2, 1.2); playerHome.beds.push(W(...bedAt));
+  // køkken med køleskab og spisebord
+  const kAt = L(-0.5, hw - 1);
+  B.box(M.white, kAt[0], Yo + 0.5, kAt[1], 3.2, 1, 3.2); B.box(M.lime, kAt[0], Yo + 1.03, kAt[1], 3.24, 0.06, 3.24);
+  boxCol(...W(...kAt), 1.6, 1.6);
+  const fAt = L(-hd + 1, hw - 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), fAt[0], Yo + 1.1, fAt[1], 1.2, 2.2, 1.2); boxCol(...W(...fAt), 0.6, 0.6);
+  playerHome.fridges.push(W(...L(-hd + 2.3, hw - 0.9)));
+  for (let k = 0; k < 4; k++) { const [pu, pv] = L(-hd + 1 + k * (bd / 4), -hw + 0.8); B.cyl(M.white, pu, Yo + 0.4, pv, 0.4, 0.3, 0.8); B.ball(M.leaf, pu, Yo + 1.2, pv, 0.6); }
+  colY = null;
+  B.flush(scene);
+}
+const fh0 = 3.4;
 
 // ---------- Karréerne ----------
 function buildBlocks(scene) {
@@ -641,6 +779,7 @@ function buildBlocks(scene) {
     track.rotation.x = -Math.PI / 2; track.position.set(px, Y + 0.06, pz); scene.add(track);
     addTrees(scene, [[-15, 37], [15, 37], [-15, 63], [-4, 64], [-8, 66], [8, 34], [-16, 50], [16, 46]].map(([u, v]) => { const [x, z] = W(u, v); circCol(x, z, 0.4); return [x, Y, z, rand(1.3, 1.7)]; }));
     [0, 1.57, 3.14, 4.71].forEach((a) => bench(scene, Math.sin(a) * 9, 50 + Math.cos(a) * 9, a + Math.PI, 'parken'));
+    parkGarden(scene);
     [0.8, 2.4, 3.9, 5.5].forEach((a) => poi('look', 'søen', Math.sin(a) * 7.4, 50 + Math.cos(a) * 7.4, a + Math.PI));
     // glaspavillon
     const [gx, gz] = W(12, 62);
@@ -658,14 +797,12 @@ function buildBlocks(scene) {
   entrance(scene, -31.4, -40, Math.PI / 2, 'Biblioteket', 'visit', 'Jeg skal låne en bog.');
   entrance(scene, 50, -51, 0, 'Skolen', 'visit', 'Jeg skal i skole.');
   entrance(scene, 58, -30.4, 0, 'Biografen', 'visit', 'Jeg skal i biografen!');
-  entrance(scene, 67.1, 58, Math.PI / 2, 'Himmelhuset', 'home', 'Jeg går hjem.');
-  entrance(scene, 40, 34.4, Math.PI, 'Havehuset', 'home', 'Jeg går hjem.');
+  lobbyTower(scene, { id: 'himmel', name: 'Himmelhuset', u: 43, v: 43, w: 18, d: 16, door: 'n', floors: 14, flat: 9 });
+  lobbyTower(scene, { id: 'have', name: 'Havehuset', u: 60, v: 60, w: 12, d: 12, door: 'e', floors: 10 });
   kiosks(scene);
   playerHouse(scene);
-  const t3 = tower(scene, 60, 58, 13, 13, 96), t4 = tower(scene, 40, 40, 10, 10, 52, { garden: true });
-  skybridge(scene, t3, t4, 36);
   // skærme på nogle tårnfacader
-  [[-60, -52.8, 0], [60, 50.2, Math.PI]].forEach(([u, v, r], i) => { const s = makeScreen(9, 4, i * 2); const [x, z] = W(u, v); s.position.set(x, Y + 9, z); s.rotation.y = r === 0 ? 0 : Math.PI; scene.add(s); });
+  [[-60, -52.8, 0]].forEach(([u, v, r], i) => { const s = makeScreen(9, 4, i * 2); const [x, z] = W(u, v); s.position.set(x, Y + 9, z); s.rotation.y = r === 0 ? 0 : Math.PI; scene.add(s); });
 }
 const fishes = [];
 
@@ -951,5 +1088,7 @@ export function buildCity(scene) {
   };
   return update;
 }
-export const insideBuilding = (x, z) => buildings.find((b) => x > b.rect.minX && x < b.rect.maxX && z > b.rect.minZ && z < b.rect.maxZ) || null;
+export const insideBuilding = (x, z, y = Y + 1) => buildings.find((b) => !b.hidden && x > b.rect.minX && x < b.rect.maxX && z > b.rect.minZ && z < b.rect.maxZ
+  && (b.floorY !== undefined ? y > b.floorY - 0.5 && y < b.ceil + 1 : y < b.ceil + 1.5)) || null;
+export const upperFloors = [];   // gulve oppe i tårnene: { rect, y }
 export const cityLocal = W;

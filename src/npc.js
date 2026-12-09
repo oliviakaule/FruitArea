@@ -2,7 +2,7 @@
 // mødes og snakker, arbejder, ser tv, laver mad og spiller i lejlighederne, og bader og slapper af på stranden.
 import * as THREE from 'three';
 import { makeFigure, animateFigure, holdItem } from './character.js';
-import { pois, buildings, pushOut, segmentBlocked, LINES, cityLocal, insideBuilding, places } from './city.js';
+import { pois, buildings, pushOut, segmentBlocked, LINES, cityLocal, insideBuilding, places, flowerBeds } from './city.js';
 import { weather } from './weather.js';
 import { beachPois } from './beach.js';
 import { CITY, WATER_Y, groundAt, PIER } from './terrain.js';
@@ -29,6 +29,8 @@ const TALK = {
   tv: ['Det her program er så sjovt.', 'Ssh, nu kommer det bedste!'], cook: ['Jeg laver pandekager!', 'Det dufter godt, ikke?'], sleep: ['Zzz ...', 'Zzz ... frugt ... zzz'],
   game: ['Jeg er næsten på næste bane!', 'Ja! Ny rekord!'], arcade: ['Kun én mønt til!', 'Se min score!'], homeEat: ['Aftensmaden er klar!', 'Send lige saltet.'],
   staff: ['Værsgo!', 'Det bliver 20 kroner.', 'Den er lige lavet!', 'Hvad må det være?', 'Tak for i dag!'],
+  garden: ['Blomsterne skal have vand.', 'Jeg passer parken hver dag.', 'Se, hvor flot bedet er blevet!'], sweep: ['Pladsen skal være pæn.', 'Jeg fejer lige her.'],
+  night: ['Godnat!', 'Det er sent, jeg går hjem.', 'Se stjernerne!'],
   rain: ['Puh, det regner!', 'Godt jeg har min paraply med.', 'Regnen får alt til at glimte.'],
   lounge: ['Ah, solen er skøn.', 'Jeg kunne ligge her hele dagen.', 'Husk solcreme!'], swim: ['Vandet er dejligt!', 'Se, en fisk!', 'Kom ud og bad!'],
   beachLook: ['Se vindmøllerne!', 'Hvor er vandet klart!', 'Der er en regnbue derude!', 'Jeg kan se vandmænd!'],
@@ -98,6 +100,11 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
     n.building = p.building || null; n.poi = p; p.occupied = n; n.state = 'do'; n.act = 'staff'; n.face = p.face; n.timer = Infinity; n.line = 'Hej! Hvad må det være?';
     n.root.rotation.y = p.face;
   });
+  // parkpassere (i grønt) og en gadefejer på pladsen
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = i < 3 ? flowerBeds[i] : cityLocal(0, 6);
+    const n = make(x + 2.5, z, i === 3 ? 1 : 0, 'garden'); n.sweeper = i === 3;
+  }
   meadowSpots.forEach(([x, , z], i) => make(x, z, i + 3, 'meadow'));
   for (let i = 0; i < beachCount; i++) make(rand(158, 176), rand(-200, 30), i + 5, 'beach');
 
@@ -126,7 +133,7 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
   };
   function goAway(n, pl, time) { // gå ind ad en dør og vær væk et stykke tid
     n.act = 'away'; n.awayTime = time; n.line = pl.line;
-    planTo(n, pl.door[0], pl.door[1], null);
+    planTo(n, pl.door[0], pl.door[1], pl.building || null);
   }
   const nearest = (list, n, k = 6) => {
     const P = n.root.position;
@@ -171,6 +178,12 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
   }
   function choose(n) {
     release(n); n.mate = null; n.after = null;
+    if (n.zone === 'garden') { // parkpasser: vand blomsterbedene, eller fej pladsen
+      if (n.sweeper) { const a = rand(0, 6.28), r = rand(3, 13); n.act = 'sweepWalk'; planTo(n, ...cityLocal(Math.sin(a) * r, 2 + Math.cos(a) * r * 0.6), null); n.carry = 'broom'; n.line = pick(TALK.sweep); n.phoneWalk = false; return; }
+      const [bx, bz] = pick(flowerBeds), a = rand(0, 6.28);
+      n.act = 'gardenWalk'; n.carry = 'can'; n.face = Math.atan2(-Math.cos(a), -Math.sin(a));
+      planTo(n, bx + Math.cos(a) * 2.3, bz + Math.sin(a) * 2.3, null); n.phoneWalk = false; n.line = pick(TALK.garden); return;
+    }
     if (n.zone === 'meadow') {
       if (Math.random() < 0.3) { doHere(n, 'picnic', rand(8, 20), pick(TALK.picnic), rand(0, 6)); return; }
       if (Math.random() < 0.2) { doHere(n, 'phone', rand(5, 10), pick(TALK.phone)); return; }
@@ -181,6 +194,7 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
     }
     let W = n.zone === 'beach' ? BEACH_W : CITY_W;
     if (weather.rain > 0.5 && n.zone === 'city') W = Object.fromEntries(Object.entries(CITY_W).map(([k, v]) => [k, v * (RAIN_W[k] ?? 1)]));
+    if (weather.night > 0.6 && n.zone === 'city') W = { ...W, home: W.home * 4, work: 0.2, jog: 0, shop: W.shop * 0.4 };
     const type = weighted(W);
     if (type === 'visit') { goAway(n, pick(places.filter((pl) => pl.kind === 'visit')), rand(15, 40)); return; }
     if (type === 'home' && n.homeAt && n.homeAt !== 'apt') { goAway(n, n.homeAt, rand(20, 50)); return; }
@@ -216,6 +230,8 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
     const p = n.root.position;
     if (n.act === 'jog' || n.act === 'stroll') { n.state = 'idle'; n.timer = rand(1, 4); return; }
     if (n.act === 'away') { n.state = 'away'; n.timer = n.awayTime; n.root.visible = false; return; }
+    if (n.act === 'gardenWalk') { n.act = 'water'; n.state = 'do'; n.timer = rand(5, 9); return; }
+    if (n.act === 'sweepWalk') { n.act = 'sweep'; n.state = 'do'; n.timer = rand(4, 8); n.face = n.root.rotation.y; return; }
     n.state = 'do';
     n.timer = n.act === 'order' ? rand(2.5, 4) : n.act === 'sleep' ? rand(20, 35) : rand(8, 22);
     if (n.act === 'chat' && n.mate) n.timer = rand(12, 18);
@@ -297,7 +313,7 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
       const swimming = swimmingAt(p);
       animateFigure(fig, tt, moving && !swimming ? (n.act === 'jog' ? 6 : n.speed) : 0);
       const { arms, head } = fig.userData;
-      fig.rotation.x = 0; fig.position.z = 0; fig.scale.y = n.sc; head.rotation.set(0, 0, 0);
+      fig.rotation.x = 0; fig.rotation.y = 0; fig.position.z = 0; fig.scale.y = n.sc; head.rotation.set(0, 0, 0);
       if (swimming) { arms[0].rotation.x = Math.sin(tt * 3) * 2.4; arms[1].rotation.x = Math.sin(tt * 3 + Math.PI) * 2.4; fig.position.y = Math.sin(tt * 2) * 0.05; }
       else if (pose === 'lie') { fig.rotation.x = -1.35; fig.position.set(0, n.poi.lieH || 0.6, 0.85); arms[0].rotation.x = arms[1].rotation.x = 0.3; }
       else if (pose === 'sit') { fig.position.y = n.poi?.sh !== undefined ? n.poi.sh - 0.1 : -0.3; fig.scale.y = n.sc * 0.9; arms[0].rotation.x = arms[1].rotation.x = -0.7; }
@@ -307,6 +323,8 @@ export function addNPCs(scene, { floorAt, camera, meadowSpots, cityCount, beachC
       else if (pose === 'chat') { head.rotation.z = Math.sin(tt * 3) * 0.12; arms[0].rotation.x = -0.4 - Math.max(0, Math.sin(tt * 2)) * 0.6; }
       else if (pose === 'look' || pose === 'tv') head.rotation.x = 0.15;
       else if (pose === 'wait') head.rotation.y = Math.sin(tt * 0.5) * 0.6;
+      else if (pose === 'water') { arms[1].rotation.x = -1.1; arms[1].rotation.z = 0.25; head.rotation.x = 0.35; n.fig.userData.items.can.rotation.x = 0.5 + Math.sin(tt * 2) * 0.15; }
+      else if (pose === 'sweep') { arms[0].rotation.x = arms[1].rotation.x = -0.5 + Math.sin(tt * 4) * 0.4; fig.rotation.y = Math.sin(tt * 4) * 0.25; head.rotation.x = 0.3; }
       else if (pose === 'cook') { arms[1].rotation.x = -1.3; arms[1].rotation.z = 0.25 + Math.sin(tt * 4) * 0.25; head.rotation.x = 0.3; }
       else if (pose === 'game' || pose === 'arcade') { if (pose === 'game') fig.position.y = -0.38; arms[0].rotation.x = -1.3 + Math.sin(tt * 15) * 0.1; arms[1].rotation.x = -1.3 + Math.cos(tt * 13) * 0.1; head.rotation.x = 0.1; }
       if (pose !== 'cook') arms[1].rotation.z = 0.25;

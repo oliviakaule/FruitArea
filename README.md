@@ -16,6 +16,10 @@ Alle bygninger bruges til noget: Hotel Boblen, Biblioteket, Skolen, Biografen og
 
 Du har dit **eget hus** i den vestlige del af byen, som du låser op med din nøgle, og din egen bil holder ude foran. Der står også biler ved kontoret og ved stranden, som du kan køre.
 
+Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kommer lys i vinduerne, og stjernerne kommer frem. Parkpassere vander blomsterbedene, og en gadefejer holder pladsen ren. Lejlighedstårnene Himmelhuset og Havehuset har lobby med reception og elevatorer, og du har din egen lejlighed på 10. sal i Himmelhuset.
+
+**Penge:** tjen penge som gartner (ved skuret i parken), pizzabud (ved Pizzeria Boble) eller ved et skrivebord på kontoret. Brug pengene på mad, eller byg dit **drømmehus** på byggegrunden ved vejen til stranden i tre trin. Penge og byggeri bliver gemt i browseren.
+
 Du kan selv gøre mange af de samme ting med **E**: hoppe på og af bussen og toget, køre bil, låse dit hus op, sove i din seng, sætte dig, lægge dig i en liggestol, købe og spise eller drikke. På dybt vand svømmer du.
 
 Tip: Tilføj `#mall`, `#cafe`, `#kontor`, `#lejlighed` eller `#strand` til adressen for at starte et af de steder.

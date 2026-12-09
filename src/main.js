@@ -12,7 +12,8 @@ import { buildTransit } from './transit.js';
 import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, jobSpots, flowerBeds, places } from './city.js';
+import { buildPlot, STAGES } from './build.js';
 import { WATER_Y, CITY, PIER, buildTerrain, groundAt, randomLandSpot, clampWorld } from './terrain.js';
 
 const FRUIT_COUNT = 40;
@@ -56,6 +57,16 @@ const updateCity = buildCity(scene);
 const updateBeach = buildBeach(scene);
 const transit = buildTransit(scene);
 const weatherFx = addWeather(scene, { sky: skyMat, sun, hemi, renderer });
+const plot = buildPlot(scene);
+// Spilleren kan stå på gulve oppe i tårnene (din lejlighed) og på fundamentet til dit drømmehus
+function playerFloor(x, z, y) {
+  let g = floorAt(x, z);
+  for (const f of upperFloors) if (x > f.rect.minX && x < f.rect.maxX && z > f.rect.minZ && z < f.rect.maxZ && y > f.y - 1.2) g = Math.max(g, f.y);
+  return g;
+}
+// Job-markør: en grøn pil der svæver over det sted, du skal hen
+const marker = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.4, 20), new THREE.MeshStandardMaterial({ color: 0x9be83a, emissive: 0x5fd03a, emissiveIntensity: 1.2 }));
+marker.rotation.x = Math.PI; marker.visible = false; marker.userData.dyn = true; scene.add(marker);
 
 // Biler man selv kan køre (står parkeret: ved dit hus, ved kontoret og ved stranden)
 const myCars = [[-79.4, -157, 0, 0x0a74ff, 'Din bil'], [138, -112, Math.PI, 0xff4fa3, 'Bil'], [80, -130, 0, 0x37d43a, 'Bil']].map(([x, z, rot, col, name]) => {
@@ -186,6 +197,29 @@ const updateNPCs = addNPCs(scene, { floorAt, camera, cityCount: 55, beachCount: 
 // Ting man kan gøre: sætte sig, købe og spise, hoppe på bus og tog, køre bil, låse sit hus op og sove
 let seat = null, carry = null, carryName = '', eatT = 0, toastT = 0, driving = null, sleepT = 0;
 const ITEM_NAMES = { cup: 'kakaoen', food: 'maden', ice: 'isen' };
+// Penge, job og gemt fremskridt
+const SAVE = 'fruitarea-save';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })();
+let money = saved.money ?? 40, job = null, workT = 0;
+plot.set(saved.build || 0);
+function save() { try { localStorage.setItem(SAVE, JSON.stringify({ money, build: plot.stage })); } catch { /* ingen lagring */ } }
+function setMoney(m) { money = Math.max(0, Math.round(m)); $('money').textContent = `🔑 ${money} kr`; save(); }
+setMoney(money);
+const PRICES = { cup: 15, food: 20, ice: 12 };
+const priceOf = (p) => (p.place.startsWith('frugtboden') ? 5 : PRICES[p.counter.item] || 15);
+function startJob(kind) {
+  if (kind === 'garden') {
+    const beds = [...flowerBeds].sort(() => Math.random() - 0.5).slice(0, 4);
+    job = { kind, title: 'Gartner', targets: beds, pay: 12, verb: 'Vand blomsterbedet', done: 'Blomsterne fik vand' };
+    holdItem(playerFig, 'can'); carry = null;
+    return 'Du er gartner! Vand de 4 blomsterbede, som den grønne pil viser. 12 kr pr. bed.';
+  }
+  const doors = [...places.map((pl) => pl.door), ...buildings.filter((b) => b.doorOut && !b.hidden && b.id !== 'home').map((b) => b.doorOut)];
+  const to = doors[Math.floor(Math.random() * doors.length)];
+  job = { kind, title: 'Pizzabud', targets: [to], pay: 30, verb: 'Aflevér pizzaen', done: 'Pizzaen blev leveret' };
+  holdItem(playerFig, 'box'); carry = null;
+  return 'Du er pizzabud! Kør eller gå med pizzaen derhen, hvor den grønne pil er. 30 kr.';
+}
 function toast(text) { if (!text) return; $('toast').textContent = text; $('toast').classList.add('show'); toastT = 2.8; }
 function standUp() { if (seat && seat.occupied === 'player') seat.occupied = null; seat = null; }
 function take(item, name) { carry = item; carryName = name || ITEM_NAMES[item]; holdItem(playerFig, carry); }
@@ -197,26 +231,50 @@ function getOut() {
   driving = null; playerFig.visible = true;
   return `Du parkerede ${c.name === 'Din bil' ? 'din bil' : 'bilen'}.`;
 }
+function ride(to, y) { $('fade').classList.add('show'); setTimeout(() => { player.position.set(to[0], y + 0.8, to[1]); vel.set(0, 0, 0); camera.position.set(to[0], y + 4, to[1] + 4); $('fade').classList.remove('show'); }, 700); }
 function currentAction() {
   if (driving) return Math.abs(driving.speed) < 1 ? { text: 'E: Stig ud af bilen', run: getOut } : { text: 'Bremse: S · Stig ud: stop først' };
   const t = transit.prompt(player);
   if (t || transit.riding()) return t;
-  if (seat) return { text: seat.lie ? 'E: Rejs dig' : 'E: Rejs dig', run: () => { standUp(); return null; } };
+  if (seat) return { text: seat.type === 'work' ? 'E: Hold fri' : 'E: Rejs dig', run: () => { standUp(); return null; } };
   const P = player.position, D = playerHome.door;
+  if (job && near2(...job.targets[0], job.kind === 'garden' ? 3 : 3.5)) return { text: `E: ${job.verb}`, run: () => {
+    job.targets.shift(); setMoney(money + job.pay);
+    if (!job.targets.length) { const m = `${job.done}. Jobbet er færdigt! +${job.pay} kr`; job = null; holdItem(playerFig, null); return m; }
+    return `${job.done}. +${job.pay} kr. ${job.targets.length} tilbage.`;
+  } };
+  if (!job && jobSpots.garden && near2(...jobSpots.garden, 2.5)) return { text: 'E: Tag et job som gartner', run: () => startJob('garden') };
+  if (!job && jobSpots.pizza && near2(...jobSpots.pizza, 2.5)) return { text: 'E: Tag et job som pizzabud', run: () => startJob('pizza') };
+  if (job && (near2(...(jobSpots.garden || [1e9, 0]), 2.5) || near2(...(jobSpots.pizza || [1e9, 0]), 2.5))) return { text: 'E: Stop jobbet', run: () => { job = null; holdItem(playerFig, null); return 'Du stoppede jobbet.'; } };
+  for (const e of elevators) {
+    if (near2(...e.lobby, 2.2) && P.y < e.floorY - 2) return { text: `E: Tag elevatoren op til din lejlighed (${e.floorNo}. sal)`, run: () => { ride(e.flat, e.floorY); return `Velkommen hjem! Du bor på ${e.floorNo}. sal i ${e.name}.`; } };
+    if (near2(...e.flat, 2.2) && P.y > e.floorY - 1) return { text: 'E: Tag elevatoren ned til lobbyen', run: () => { ride(e.lobby, CITY.y); return null; } };
+  }
+  if (plot.near(P)) {
+    const st = STAGES[plot.stage];
+    return { text: `E: Byg ${st.name} (${st.price} kr) · du har ${money} kr`, run: () => {
+      if (money < st.price) return `Du mangler ${st.price - money} kr. Tjen penge som gartner, pizzabud eller på kontoret.`;
+      setMoney(money - st.price); plot.next(); save();
+      return plot.stage >= 3 ? 'Dit drømmehus er færdigt! Velkommen hjem.' : `Du byggede ${st.name}! Næste trin: ${STAGES[plot.stage].name}.`;
+    } };
+  }
   if (near2(D.x, D.z, 2.6)) return { text: D.open ? 'E: Lås døren' : 'E: Lås op med din nøgle 🔑', run: () => { D.open = !D.open; return D.open ? 'Du låste dit hus op.' : 'Du låste døren.'; } };
-  if (near2(...playerHome.bed, 2.2)) return { text: 'E: Sov i din seng', run: () => { sleepT = 2.2; $('fade').classList.add('show'); return null; } };
-  if (!carry && near2(...playerHome.fridge, 1.8)) return { text: 'E: Tag en is fra køleskabet', run: () => { take('ice', 'isen'); return 'Du tog en is. Tryk E for at spise den.'; } };
-  if (carry) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${carryName}`, run: () => { eatT = 1.6; return null; } };
+  if (playerHome.beds.some((b) => near2(...b, 2.2))) return { text: 'E: Sov i din seng', run: () => { sleepT = 2.2; $('fade').classList.add('show'); return null; } };
+  if (!carry && !job && playerHome.fridges.some((f) => near2(...f, 1.8))) return { text: 'E: Tag en is fra køleskabet', run: () => { take('ice', 'isen'); return 'Du tog en is. Tryk E for at spise den.'; } };
+  if (carry && !job) return eatT ? null : { text: `E: ${carry === 'cup' ? 'Drik' : 'Spis'} ${carryName}`, run: () => { eatT = 1.6; return null; } };
   for (const c of myCars) if (near2(c.car.position.x, c.car.position.z, 3.2)) return { text: `E: Kør ${c.name === 'Din bil' ? 'din bil' : 'bilen'}`, run: () => {
     standUp(); driving = c; c.speed = 0; player.position.set(c.car.position.x, c.car.position.y + 0.9, c.car.position.z); c.cols.forEach((k) => { k.off = true; }); playerFig.visible = false; camYaw = c.car.rotation.y + Math.PI;
     return c.name === 'Din bil' ? 'Du startede din bil med nøglen. W/S: gas og bremse, A/D: styr.' : 'Du kører bilen. W/S: gas og bremse, A/D: styr.';
   } };
   let best = null, bd = 1.8;
   for (const p of pois) if (p.counter) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
-  if (best) { const c = best.counter; return { text: `E: Køb ${c.what}`, run: () => { take(c.item, c.name); return `Du købte ${c.what}. Tryk E for at nyde det.`; } }; }
+  if (best) { const c = best.counter, pr = priceOf(best); return { text: `E: Køb ${c.what} (${pr} kr)`, run: () => {
+    if (money < pr) return 'Du har ikke penge nok. Tjen penge ved at arbejde.';
+    setMoney(money - pr); take(c.item, c.name); return `Du købte ${c.what}. Tryk E for at nyde det.`;
+  } }; }
   bd = 1.5;
   for (const list of [pois, beachPois, playerHome.seats]) for (const p of list) if (p.seat && !p.occupied) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = p; } }
-  if (best) return { text: best.lie ? 'E: Læg dig' : 'E: Sæt dig', run: () => { seat = best; best.occupied = 'player'; vel.set(0, 0, 0); return null; } };
+  if (best) return { text: best.type === 'work' ? 'E: Arbejd her (tjen penge)' : best.lie ? 'E: Læg dig' : 'E: Sæt dig', run: () => { seat = best; best.occupied = 'player'; vel.set(0, 0, 0); return best.type === 'work' ? 'Du arbejder. Du tjener 3 kr hvert andet sekund.' : null; } };
   return null;
 }
 let action = null;
@@ -248,7 +306,7 @@ renderer.setAnimationLoop(() => {
     vel.set(0, 0, 0); onGround = true;
   } else if (playing && (transit.riding() || seat)) {
     if (seat && (keys.fwd || keys.back || keys.left || keys.right || keys.jump)) standUp();
-    if (seat) { player.position.set(seat.x, floorAt(seat.x, seat.z) + 0.7, seat.z); player.rotation.y = seat.face; }
+    if (seat) { player.position.set(seat.x, playerFloor(seat.x, seat.z, player.position.y) + 0.7, seat.z); player.rotation.y = seat.face; }
     vel.set(0, 0, 0); onGround = true;
     animateFigure(playerFig, t, 0); playerFig.position.y -= 0.7; body.scale.set(1, 1, 1);
   } else if (playing) {
@@ -280,7 +338,7 @@ renderer.setAnimationLoop(() => {
     // verdens kant
     clampWorld(player.position);
 
-    const g = floorAt(player.position.x, player.position.z);
+    const g = playerFloor(player.position.x, player.position.z, player.position.y);
     if (player.position.y - 0.7 <= g && vel.y <= 0) { player.position.y = g + 0.7; vel.y = 0; onGround = true; }
     else if (player.position.y - 0.7 > g + 0.3) onGround = false;
     if (onGround && player.position.y - 0.7 < g) player.position.y = g + 0.7;
@@ -301,13 +359,17 @@ renderer.setAnimationLoop(() => {
     if (seat?.lie) { playerFig.rotation.x = -1.35; playerFig.position.y = -0.7 + (seat.lieH || 0.6); playerFig.position.z = 0.85; arms[0].rotation.x = arms[1].rotation.x = 0.3; }
     else if (seat || transit.riding() === 'bus') { playerFig.position.y = -0.7 + (seat ? (seat.sh ?? 0.4) : 0.5) - 0.1; arms[0].rotation.x = arms[1].rotation.x = -0.7; }
     if (eatT > 0) { eatT -= dt; arms[1].rotation.x = -2.5; head.rotation.x = -0.15; if (eatT <= 0) { eatT = 0; head.rotation.x = 0; toast(`Mmm! ${carryName[0].toUpperCase()}${carryName.slice(1)} var lækker.`); carry = null; holdItem(playerFig, null); } }
-    else if (carry) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
+    else if (carry || job) arms[1].rotation.x = Math.min(arms[1].rotation.x, -0.8);
     player.userData.riding = !!(transit.riding() || driving);
-    const umb = weather.rain > 0.3 && !insideBuilding(player.position.x, player.position.z) && !driving && transit.riding() !== 'train' && player.position.y > SWIM_Y + 0.8;
+    if (seat && seat.type === 'work') { workT += dt; arms[0].rotation.x = -1.1 + Math.sin(t * 12) * 0.08; arms[1].rotation.x = -1.1 + Math.cos(t * 12) * 0.08; if (workT > 2) { workT = 0; setMoney(money + 3); toast(`Du arbejder ... +3 kr (${money} kr i alt)`); } }
+    marker.visible = !!job;
+    if (job) { const [mx, mz] = job.targets[0]; marker.position.set(mx, groundAt(mx, mz) + 3.2 + Math.sin(t * 3) * 0.3, mz); marker.rotation.y = t; }
+    plot.update(dt);
+    const umb = weather.rain > 0.3 && !insideBuilding(player.position.x, player.position.z, player.position.y) && !driving && transit.riding() !== 'train' && player.position.y > SWIM_Y + 0.8;
     playerFig.userData.umbrella.visible = umb; if (umb && !carry && !seat) { arms[1].rotation.x = -0.5; arms[1].rotation.z = 0.6; } else arms[1].rotation.z = 0.25;
     // dit hus: døren glider til side
     { const D = playerHome.door; D.t += ((D.open ? 1 : 0) - D.t) * Math.min(1, dt * 4); D.panel.position.z = D.z + D.t * 2.9; D.col.off = D.open; }
-    if (sleepT > 0) { sleepT -= dt; if (sleepT < 1.1 && $('fade').classList.contains('show')) { $('fade').classList.remove('show'); weatherFx.set('sol'); toast('Du sov godt! Det er en ny dag, og solen skinner.'); } }
+    if (sleepT > 0) { sleepT -= dt; if (sleepT < 1.1 && $('fade').classList.contains('show')) { $('fade').classList.remove('show'); weatherFx.set('sol'); weatherFx.setHour(7); toast('Du sov godt! Godmorgen, klokken er 7.'); } }
     toast(transit.update(dt, t, player, playerFig));
     action = currentAction();
     $('prompt').textContent = action ? action.text : '';
@@ -340,16 +402,16 @@ renderer.setAnimationLoop(() => {
   bubbles.forEach((b) => { b.position.y += b.userData.v * dt; if (b.position.y > 30) b.position.y = 0; });
 
   // kamera der følger, men ikke går under jorden, og som bliver under loftet indenfor
-  const inside = insideBuilding(player.position.x, player.position.z);
+  const inside = insideBuilding(player.position.x, player.position.z, player.position.y);
   const dist = inside ? Math.min(camDist, 6.5) : driving ? Math.max(camDist, 13) : camDist;
   let cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
   let cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
   if (inside) { cx = Math.min(inside.rect.maxX - 0.6, Math.max(inside.rect.minX + 0.6, cx)); cz = Math.min(inside.rect.maxZ - 0.6, Math.max(inside.rect.minZ + 0.6, cz)); }
-  let cy = Math.max(player.position.y + Math.sin(camPitch) * dist, floorAt(cx, cz) + 1);
+  let cy = Math.max(player.position.y + Math.sin(camPitch) * dist, playerFloor(cx, cz, player.position.y) + 1);
   if (inside) cy = Math.min(cy, inside.ceil - 0.8);
   camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * (inside ? 14 : 10)));
   camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
-  sun.position.set(player.position.x + 30, player.position.y + 60, player.position.z + 15);
+  sun.position.copy(player.position).add(weather.sunDir);
   sun.target.position.copy(player.position);
   frame++;
   renderer.shadowMap.needsUpdate = frame < 3 || frame % (quality === 'high' ? 2 : 3) === 0;
@@ -392,4 +454,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { plot, setMoney, job: () => job && job.title, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

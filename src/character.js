@@ -26,6 +26,11 @@ const scoopGeo = new THREE.SphereGeometry(0.09, 12, 8); const scoopMat = new THR
 const umbGeo = new THREE.SphereGeometry(0.85, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2.4);
 const umbMats = [0x5fd3ff, 0xff8ac8, 0x9be83a, 0xffd21e, 0xa45cff].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
 const stickGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6); const stickMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+const canGeo = new THREE.CylinderGeometry(0.13, 0.15, 0.28, 14); const canMat = new THREE.MeshPhysicalMaterial({ color: 0x37d43a, roughness: 0.2, clearcoat: 1 });
+const spoutGeo = new THREE.CylinderGeometry(0.025, 0.035, 0.35, 8);
+const broomStickGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6); const broomMat = new THREE.MeshStandardMaterial({ color: 0xd9b07a });
+const brushGeo = new THREE.ConeGeometry(0.18, 0.3, 10); const brushMat = new THREE.MeshStandardMaterial({ color: 0xffd21e });
+const boxGeo = new THREE.BoxGeometry(0.5, 0.08, 0.5); const boxMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
 export function holdItem(fig, name) { Object.entries(fig.userData.items).forEach(([k, m]) => { m.visible = k === name; }); }
 
 export function makeFigure(color) {
@@ -59,6 +64,14 @@ export function makeFigure(color) {
   items.phone.rotation.x = 0.4;
   const cone = new THREE.Mesh(coneGeo, coneMat); cone.rotation.x = Math.PI; const scoop = new THREE.Mesh(scoopGeo, scoopMat); scoop.position.y = 0.17;
   items.ice.add(cone, scoop);
+  // vandkande og kost til parkpasserne, pizzaæske til pizzabudet
+  items.can = new THREE.Group();
+  const can = new THREE.Mesh(canGeo, canMat); const spout = new THREE.Mesh(spoutGeo, canMat); spout.rotation.x = 1.0; spout.position.set(0, 0.05, 0.2);
+  items.can.add(can, spout); items.can.position.y = -0.1;
+  items.broom = new THREE.Group();
+  const bStick = new THREE.Mesh(broomStickGeo, broomMat); bStick.position.y = 0.2; const brush = new THREE.Mesh(brushGeo, brushMat); brush.position.y = -0.55;
+  items.broom.add(bStick, brush);
+  items.box = new THREE.Mesh(boxGeo, boxMat); items.box.position.set(0, 0, 0.15);
   Object.values(items).forEach((m) => { m.visible = false; hand.add(m); });
   // paraply til regnvejr (holdes over hovedet)
   const umbrella = new THREE.Group();
