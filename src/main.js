@@ -12,9 +12,9 @@ import { buildTransit } from './transit.js';
 import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools, doors } from './city.js';
 import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
-import { createFurnishers, CATALOG, byId, SCREEN } from './furnish.js';
+import { createFurnishers, CATALOG, CATS, byId, SCREEN } from './furnish.js';
 import { createService } from './jobplay.js';
 import { createPhone } from './phone.js';
 import { createParty } from './party.js';
@@ -332,13 +332,24 @@ function toggleCatalog(force) {
   el.classList.toggle('show', show);
   if (show) renderCatalog();
 }
+let catTab = 'alle';
 function renderCatalog() {
   const home = furn.inFlat(player.position);
   $('cat-note').textContent = home ? 'Køb et møbel og stil det, hvor du vil. E: stil · R: drej · Q: læg på lager' : 'Det du køber her, bliver bragt hjem til din lejlighed i Himmelhuset.';
   $('cat-money').textContent = `${money} kr`;
+  const tabs = $('cat-tabs'); tabs.textContent = '';
+  for (const [k, label] of [...CATS, ['lager', '📦 Lager']]) {
+    if (k === 'lager' && !Object.values(stock).some((n) => n > 0)) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = k === catTab ? 'on' : '';
+    b.addEventListener('click', () => { catTab = k; renderCatalog(); }); tabs.append(b);
+  }
   const list = $('cat-list'); list.textContent = '';
   for (const it of CATALOG) {
+    if (catTab === 'lager' ? !stock[it.id] : catTab !== 'alle' && it.cat !== catTab) continue;
     const row = document.createElement('div'); row.className = 'cat-row';
+    const ic = document.createElement('i'); ic.textContent = it.icon || '•';
+    if (it.col) { ic.style.background = '#' + it.col.toString(16).padStart(6, '0'); ic.className = 'tinted'; }
+    row.append(ic);
     const name = document.createElement('span'); name.textContent = it.name + (stock[it.id] ? ` (${stock[it.id]} på lager)` : '');
     const buy = document.createElement('button'); buy.type = 'button'; buy.textContent = `Køb ${it.price} kr`; buy.disabled = money < it.price;
     buy.addEventListener('click', () => {
@@ -600,6 +611,12 @@ renderer.setAnimationLoop(() => {
     watching = w2;
     if (watching && (tvT += dt) > 0.1) { tvT = 0; drawChannel(tvCtx, 256, 144, t, tvCh); SCREEN.map.needsUpdate = true; }
     furn.update(player);
+    // dørene i lejlighederne går op, når du kommer hen til dem
+    for (const d of doors) {
+      const near = Math.abs(player.position.y - d.y) < 3 && Math.hypot(player.position.x - d.x, player.position.z - d.z) < 2.3;
+      const goal = near ? 1.45 : 0; if (Math.abs(goal - d.open) < 0.001 && !near) continue;
+      d.open += (goal - d.open) * Math.min(1, dt * 7); d.pivot.rotation.y = d.base + d.open;
+    }
     if (furn.placing() && !furn.inFlat(player.position) && !lift) furnKey('q');
     marker.visible = !!task;
     if (task) { const [mx, mz] = task.targets[0]; marker.position.set(mx, groundAt(mx, mz) + 3.2 + Math.sin(t * 3) * 0.3, mz); marker.rotation.y = t; }
@@ -696,4 +713,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { doors, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

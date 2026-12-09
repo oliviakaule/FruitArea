@@ -68,7 +68,7 @@ canvas { display: block; touch-action: none; }
 .jp-state { margin-top: 8px; font-weight: 600; font-size: 13px; color: #6a7f94; }
 #jobpanel.on .jp-state { color: #2e9e1a; }
 /* møbelkataloget */
-#catalog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -48%); width: min(460px, 92vw); max-height: 76vh; display: none; flex-direction: column; padding: 14px 18px; border-radius: 24px; z-index: 6; color: #06406b;
+#catalog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -48%); width: min(520px, 94vw); max-height: 76vh; display: none; flex-direction: column; padding: 14px 18px; border-radius: 24px; z-index: 6; color: #06406b;
   background: linear-gradient(to bottom, rgba(255,255,255,0.94), rgba(228,246,255,0.9)); border: 1px solid #fff; box-shadow: 0 20px 50px rgba(0,70,140,0.35); backdrop-filter: blur(10px); }
 #catalog.show { display: flex; }
 .cat-head { display: flex; align-items: center; gap: 10px; font-size: 18px; } .cat-head b { flex: 1; color: #0a5fe8; }
@@ -78,6 +78,10 @@ canvas { display: block; touch-action: none; }
 #cat-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
 .cat-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: rgba(255,255,255,0.7); border: 1px solid rgba(255,255,255,0.95); }
 .cat-row span { flex: 1; font-size: 15px; }
+.cat-row i { font-style: normal; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: rgba(255,255,255,0.9); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,70,140,0.25); flex: none; }
+#cat-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+#cat-tabs button { padding: 5px 10px; border-radius: 999px; border: 1px solid #fff; cursor: pointer; font: 600 12px inherit; font-family: inherit; color: #06406b; background: linear-gradient(to bottom, #ffffff, #d8efff); }
+#cat-tabs button.on { color: #fff; background: linear-gradient(to bottom, #9fdcff 0%, #4fb0ff 50%, #1e8fff 51%, #6fc4ff 100%); }
 .cat-row button { min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid #fff; cursor: pointer; font: 600 13px inherit; font-family: inherit; color: #fff; text-shadow: 0 1px 2px rgba(0,80,0,0.5);
   background: linear-gradient(to bottom, #b8f58a 0%, #6fd14f 50%, #45b52a 51%, #7fe05a 100%); }
 .cat-row button.put { background: linear-gradient(to bottom, #9fdcff 0%, #4fb0ff 50%, #1e8fff 51%, #6fc4ff 100%); }

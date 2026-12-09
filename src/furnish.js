@@ -2,21 +2,68 @@
 import * as THREE from 'three';
 import { colliders, markCollidersDirty, playerHome, homeFlats } from './city.js';
 
+// cat: stue, kok, sov, bad, leg, pynt · base: hvilken model · col: farven
+const COL = { blå: 0x5fd3ff, lyserød: 0xff8ac8, lime: 0x9be83a, gul: 0xffd21e, lilla: 0xa45cff, orange: 0xff8a1e, hvid: 0xf7fbff, mint: 0x7ff0c8 };
+export const CATS = [['alle', 'Alle'], ['stue', '🛋 Stue'], ['kok', '🍽 Køkken'], ['sov', '🛏 Sove'], ['bad', '🛁 Bad'], ['leg', '🎮 Leg'], ['pynt', '🌿 Pynt']];
 export const CATALOG = [
-  { id: 'sofa', name: 'Blå boblesofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
-  { id: 'chair', name: 'Grøn lænestol', price: 55, w: 1.3, d: 1.2, seats: [[0, 0.1, 0]], sh: 0.68 },
-  { id: 'egg', name: 'Hængende boblestol', price: 85, w: 1.7, d: 1.7, seats: [[0, 0.1, 0]], sh: 0.75 },
-  { id: 'table', name: 'Sofabord i glas', price: 40, w: 1.7, d: 1.7 },
-  { id: 'dining', name: 'Spisebord med stole', price: 90, w: 2.2, d: 3.0, seats: [[0, -1.15, 0], [0, 1.15, Math.PI]], sh: 0.5 },
-  { id: 'bed', name: 'Lyserød dobbeltseng', price: 150, w: 2.4, d: 2.6, bed: true },
-  { id: 'tv', name: 'Stor fladskærm', price: 140, w: 3.4, d: 0.6 },
-  { id: 'shelf', name: 'Reol med bøger', price: 70, w: 3, d: 0.6 },
-  { id: 'aquarium', name: 'Akvarium med fisk', price: 110, w: 2, d: 0.9 },
-  { id: 'arcade', name: 'Spillemaskine', price: 160, w: 1.2, d: 1 },
-  { id: 'plant', name: 'Stor plante', price: 25, w: 1, d: 1 },
-  { id: 'lamp', name: 'Boblelampe', price: 30, w: 0.8, d: 0.8 },
-  { id: 'globe', name: 'Glasglobus', price: 45, w: 1, d: 1 },
-  { id: 'rug', name: 'Rundt tæppe', price: 35, w: 3.4, d: 3.4, flat: true },
+  { id: 'sofa', base: 'sofa', col: COL.blå, cat: 'stue', icon: '🛋', name: 'Blå boblesofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
+  { id: 'sofa-pink', base: 'sofa', col: COL.lyserød, cat: 'stue', icon: '🛋', name: 'Lyserød boblesofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
+  { id: 'sofa-lime', base: 'sofa', col: COL.lime, cat: 'stue', icon: '🛋', name: 'Limegrøn sofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
+  { id: 'sofa-yellow', base: 'sofa', col: COL.gul, cat: 'stue', icon: '🛋', name: 'Solgul sofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
+  { id: 'sofa-purple', base: 'sofa', col: COL.lilla, cat: 'stue', icon: '🛋', name: 'Lilla sofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
+  { id: 'corner', base: 'corner', col: COL.blå, cat: 'stue', icon: '🛋', name: 'Stor hjørnesofa', price: 220, w: 3.4, d: 3.0, seats: [[-0.2, -0.85, 0], [1.0, -0.85, 0], [-1.15, 0.5, Math.PI / 2]], sh: 0.72 },
+  { id: 'chair', base: 'chair', col: COL.lime, cat: 'stue', icon: '💺', name: 'Grøn lænestol', price: 55, w: 1.3, d: 1.2, seats: [[0, 0.1, 0]], sh: 0.68 },
+  { id: 'chair-blue', base: 'chair', col: COL.blå, cat: 'stue', icon: '💺', name: 'Blå lænestol', price: 55, w: 1.3, d: 1.2, seats: [[0, 0.1, 0]], sh: 0.68 },
+  { id: 'chair-pink', base: 'chair', col: COL.lyserød, cat: 'stue', icon: '💺', name: 'Lyserød lænestol', price: 55, w: 1.3, d: 1.2, seats: [[0, 0.1, 0]], sh: 0.68 },
+  { id: 'egg', base: 'egg', cat: 'stue', icon: '🥚', name: 'Hængende boblestol', price: 85, w: 1.7, d: 1.7, seats: [[0, 0.1, 0]], sh: 0.75 },
+  { id: 'bean', base: 'bean', col: COL.orange, cat: 'stue', icon: '🫘', name: 'Orange sækkestol', price: 30, w: 1.2, d: 1.2, seats: [[0, 0.05, 0]], sh: 0.42 },
+  { id: 'bean-blue', base: 'bean', col: COL.blå, cat: 'stue', icon: '🫘', name: 'Blå sækkestol', price: 30, w: 1.2, d: 1.2, seats: [[0, 0.05, 0]], sh: 0.42 },
+  { id: 'bean-pink', base: 'bean', col: COL.lyserød, cat: 'stue', icon: '🫘', name: 'Lyserød sækkestol', price: 30, w: 1.2, d: 1.2, seats: [[0, 0.05, 0]], sh: 0.42 },
+  { id: 'table', base: 'table', cat: 'stue', icon: '🔵', name: 'Sofabord i glas', price: 40, w: 1.7, d: 1.7 },
+  { id: 'tv', base: 'tv', cat: 'stue', icon: '📺', name: 'Stor fladskærm', price: 140, w: 3.4, d: 0.6 },
+  { id: 'shelf', base: 'shelf', cat: 'stue', icon: '📚', name: 'Reol med bøger', price: 70, w: 3, d: 0.6 },
+  { id: 'fire', base: 'fire', cat: 'stue', icon: '🔥', name: 'Pejs i glas', price: 180, w: 2, d: 0.8 },
+  { id: 'piano', base: 'piano', cat: 'stue', icon: '🎹', name: 'Hvidt flygel', price: 300, w: 1.8, d: 2.6, seats: [[0, 1.0, Math.PI]], sh: 0.5 },
+  { id: 'rug', base: 'rug', col: 0x9fe8ff, cat: 'stue', icon: '⭕', name: 'Rundt blåt tæppe', price: 35, w: 3.4, d: 3.4, flat: true },
+  { id: 'rug-pink', base: 'rug', col: 0xffc2e2, cat: 'stue', icon: '⭕', name: 'Rundt lyserødt tæppe', price: 35, w: 3.4, d: 3.4, flat: true },
+  { id: 'rug-lime', base: 'rug', col: 0xc8f59a, cat: 'stue', icon: '⭕', name: 'Rundt grønt tæppe', price: 35, w: 3.4, d: 3.4, flat: true },
+  { id: 'rugsq', base: 'rugsq', col: 0xd8ecff, cat: 'stue', icon: '🟦', name: 'Stort firkantet tæppe', price: 50, w: 3.2, d: 4.2, flat: true },
+  { id: 'dining', base: 'dining', cat: 'kok', icon: '🍽', name: 'Spisebord med stole', price: 90, w: 2.2, d: 3.0, seats: [[0, -1.15, 0], [0, 1.15, Math.PI]], sh: 0.5 },
+  { id: 'dining6', base: 'dining6', cat: 'kok', icon: '🍽', name: 'Langt spisebord til 6', price: 160, w: 2.6, d: 4.0, seats: [[-0.95, -1.0, Math.PI / 2], [-0.95, 0, Math.PI / 2], [-0.95, 1.0, Math.PI / 2], [0.95, -1.0, -Math.PI / 2], [0.95, 0, -Math.PI / 2], [0.95, 1.0, -Math.PI / 2]], sh: 0.5 },
+  { id: 'bar', base: 'bar', cat: 'kok', icon: '🍹', name: 'Bardisk med barstole', price: 130, w: 2.6, d: 1.6, seats: [[-0.7, 0.45, Math.PI], [0.7, 0.45, Math.PI]], sh: 0.85 },
+  { id: 'coffee', base: 'coffee', cat: 'kok', icon: '☕', name: 'Skænk med kaffemaskine', price: 60, w: 1.6, d: 0.7 },
+  { id: 'fruit', base: 'fruit', cat: 'kok', icon: '🍎', name: 'Frugtskål på søjle', price: 20, w: 0.8, d: 0.8 },
+  { id: 'fridge2', base: 'fridge', cat: 'kok', icon: '🧊', name: 'Ekstra køleskab', price: 90, w: 1.0, d: 0.9 },
+  { id: 'bed', base: 'bed', col: COL.lyserød, cat: 'sov', icon: '🛏', name: 'Lyserød dobbeltseng', price: 150, w: 2.4, d: 2.6, bed: true },
+  { id: 'bed-blue', base: 'bed', col: COL.blå, cat: 'sov', icon: '🛏', name: 'Blå dobbeltseng', price: 150, w: 2.4, d: 2.6, bed: true },
+  { id: 'bed-lime', base: 'bed', col: COL.lime, cat: 'sov', icon: '🛏', name: 'Grøn dobbeltseng', price: 150, w: 2.4, d: 2.6, bed: true },
+  { id: 'single', base: 'single', col: COL.gul, cat: 'sov', icon: '🛏', name: 'Enkeltseng', price: 90, w: 1.4, d: 2.4, bed: true },
+  { id: 'bunk', base: 'bunk', col: COL.lilla, cat: 'sov', icon: '🪜', name: 'Køjeseng', price: 140, w: 1.4, d: 2.4, bed: true },
+  { id: 'wardrobe', base: 'wardrobe', cat: 'sov', icon: '🚪', name: 'Klædeskab med spejl', price: 110, w: 2.4, d: 0.7 },
+  { id: 'dresser', base: 'dresser', cat: 'sov', icon: '🗄', name: 'Kommode', price: 60, w: 1.6, d: 0.6 },
+  { id: 'night', base: 'night', cat: 'sov', icon: '🕯', name: 'Natbord med lampe', price: 35, w: 0.7, d: 0.6 },
+  { id: 'tub', base: 'tub', cat: 'bad', icon: '🛁', name: 'Fritstående badekar', price: 200, w: 1.1, d: 2.0, seats: [[0, 0, 0]], lie: true, lieH: 0.3 },
+  { id: 'vanity', base: 'vanity', cat: 'bad', icon: '🪞', name: 'Håndvask med spejl', price: 80, w: 1.3, d: 0.6 },
+  { id: 'towel', base: 'towel', cat: 'bad', icon: '🧺', name: 'Håndklædestativ', price: 25, w: 0.9, d: 0.5 },
+  { id: 'arcade', base: 'arcade', cat: 'leg', icon: '🕹', name: 'Spillemaskine', price: 160, w: 1.2, d: 1 },
+  { id: 'billiard', base: 'billiard', cat: 'leg', icon: '🎱', name: 'Billardbord', price: 260, w: 1.8, d: 3.0 },
+  { id: 'jukebox', base: 'jukebox', cat: 'leg', icon: '🎵', name: 'Jukeboks', price: 150, w: 1.0, d: 0.8 },
+  { id: 'desk', base: 'desk', cat: 'leg', icon: '💻', name: 'Gamerbord med computer', price: 150, w: 2.0, d: 1.5, seats: [[0, 0.35, Math.PI]], sh: 0.55 },
+  { id: 'scope', base: 'scope', cat: 'leg', icon: '🔭', name: 'Stjernekikkert', price: 120, w: 1.0, d: 1.0 },
+  { id: 'plant', base: 'plant', cat: 'pynt', icon: '🪴', name: 'Stor plante', price: 25, w: 1, d: 1 },
+  { id: 'palm', base: 'palm', cat: 'pynt', icon: '🌴', name: 'Palme i krukke', price: 45, w: 1.2, d: 1.2 },
+  { id: 'flowers', base: 'flowers', cat: 'pynt', icon: '🌼', name: 'Margueritter i vase', price: 20, w: 0.7, d: 0.7 },
+  { id: 'cactus', base: 'cactus', cat: 'pynt', icon: '🌵', name: 'Kaktus', price: 15, w: 0.7, d: 0.7 },
+  { id: 'lamp', base: 'lamp', col: 0xfff2c8, cat: 'pynt', icon: '💡', name: 'Boblelampe', price: 30, w: 0.8, d: 0.8 },
+  { id: 'lamp-blue', base: 'lamp', col: 0x9fdcff, cat: 'pynt', icon: '💡', name: 'Blå boblelampe', price: 30, w: 0.8, d: 0.8 },
+  { id: 'lamp-pink', base: 'lamp', col: 0xffb8e0, cat: 'pynt', icon: '💡', name: 'Lyserød boblelampe', price: 30, w: 0.8, d: 0.8 },
+  { id: 'lava', base: 'lava', cat: 'pynt', icon: '🫧', name: 'Lavalampe', price: 25, w: 0.6, d: 0.6 },
+  { id: 'globe', base: 'globe', cat: 'pynt', icon: '🌍', name: 'Glasglobus', price: 45, w: 1, d: 1 },
+  { id: 'aquarium', base: 'aquarium', cat: 'pynt', icon: '🐠', name: 'Akvarium med fisk', price: 110, w: 2, d: 0.9 },
+  { id: 'fountain', base: 'fountain', cat: 'pynt', icon: '⛲', name: 'Indendørs springvand', price: 150, w: 1.6, d: 1.6 },
+  { id: 'bubbles', base: 'bubbles', cat: 'pynt', icon: '🫧', name: 'Boblemaskine', price: 70, w: 0.7, d: 0.7 },
+  { id: 'painting', base: 'painting', cat: 'pynt', icon: '🖼', name: 'Maleri på staffeli', price: 55, w: 1.0, d: 0.9 },
+  { id: 'clock', base: 'clock', cat: 'pynt', icon: '🕰', name: 'Standur', price: 75, w: 0.7, d: 0.5 },
 ];
 export const byId = Object.fromEntries(CATALOG.map((c) => [c.id, c]));
 
@@ -40,10 +87,12 @@ function buildMesh(id) {
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
   const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
   const W = P(0xf7fbff), lime = P(0x9be83a, { emissive: 0x3a7a10, emissiveIntensity: 0.3 });
-  switch (id) {
-    case 'sofa': box(3.2, 0.45, 1.1, W, 0, 0.25, 0); box(2.9, 0.18, 1.0, P(0x5fd3ff), 0, 0.56, 0.05); box(3.2, 0.75, 0.25, P(0x5fd3ff), 0, 0.85, -0.45);
+  const item = byId[id] || { base: id }, c = item.col, cyl = (r1, r2, h, mat, x, y, z, seg = 20) => add(new THREE.CylinderGeometry(r1, r2, h, seg), mat, x, y, z);
+  const ball = (r, mat, x, y, z) => add(new THREE.SphereGeometry(r, 18, 12), mat, x, y, z), chrome = P(0xdde8f2, { metalness: 0.9, roughness: 0.1 });
+  switch (item.base) {
+    case 'sofa': box(3.2, 0.45, 1.1, W, 0, 0.25, 0); box(2.9, 0.18, 1.0, P(c), 0, 0.56, 0.05); box(3.2, 0.75, 0.25, P(c), 0, 0.85, -0.45);
       box(0.25, 0.65, 1.1, W, -1.5, 0.55, 0); box(0.25, 0.65, 1.1, W, 1.5, 0.55, 0); add(new THREE.SphereGeometry(0.22, 14, 10), P(0xffd21e), -1.1, 0.85, -0.25); break;
-    case 'chair': box(1.2, 0.4, 1.1, W, 0, 0.22, 0); box(1.1, 0.16, 1.0, P(0x9be83a), 0, 0.5, 0.05); box(1.2, 0.75, 0.22, P(0x9be83a), 0, 0.8, -0.45); break;
+    case 'chair': box(1.2, 0.4, 1.1, W, 0, 0.22, 0); box(1.1, 0.16, 1.0, P(c), 0, 0.5, 0.05); box(1.2, 0.75, 0.22, P(c), 0, 0.8, -0.45); break;
     case 'egg': add(new THREE.CylinderGeometry(0.7, 0.75, 0.08, 28), W, 0, 0.04, -0.3);
       add(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 8), W, 0, 1.25, -0.75); box(0.08, 0.08, 0.8, W, 0, 2.48, -0.38);
       add(new THREE.SphereGeometry(0.75, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.75), glass, 0, 1.0, 0).rotation.x = -0.9;
@@ -53,7 +102,7 @@ function buildMesh(id) {
     case 'dining': box(1.9, 0.08, 1.2, W, 0, 0.78, 0); [[-0.8, -0.45], [0.8, -0.45], [-0.8, 0.45], [0.8, 0.45]].forEach(([x, z]) => box(0.08, 0.76, 0.08, W, x, 0.38, z));
       [-1.15, 1.15].forEach((z) => { add(new THREE.CylinderGeometry(0.33, 0.3, 0.48, 16), lime, 0, 0.24, z); });
       add(new THREE.CylinderGeometry(0.12, 0.1, 0.25, 14), glass, 0, 0.95, 0); add(new THREE.SphereGeometry(0.12, 12, 8), P(0xffd21e), 0, 1.15, 0); break;
-    case 'bed': box(2.3, 0.45, 2.5, W, 0, 0.23, 0); box(2.2, 0.22, 2.4, P(0xffffff), 0, 0.56, 0); box(2.24, 0.08, 1.7, P(0xff8ac8), 0, 0.7, 0.35);
+    case 'bed': box(2.3, 0.45, 2.5, W, 0, 0.23, 0); box(2.2, 0.22, 2.4, P(0xffffff), 0, 0.56, 0); box(2.24, 0.08, 1.7, P(c), 0, 0.7, 0.35);
       box(2.4, 1.2, 0.15, W, 0, 0.6, -1.25); add(new THREE.SphereGeometry(0.32, 14, 10), P(0xffffff), -0.5, 0.78, -0.85).scale.set(1.3, 0.45, 0.8);
       add(new THREE.SphereGeometry(0.32, 14, 10), P(0xffffff), 0.5, 0.78, -0.85).scale.set(1.3, 0.45, 0.8); break;
     case 'tv': box(3, 0.5, 0.5, W, 0, 0.25, 0); box(3.4, 1.95, 0.1, P(0x223040), 0, 1.6, -0.05); add(new THREE.PlaneGeometry(3.25, 1.8), SCREEN, 0, 1.6, 0.01); break;
@@ -67,11 +116,76 @@ function buildMesh(id) {
     case 'plant': add(new THREE.CylinderGeometry(0.42, 0.32, 0.8, 18), W, 0, 0.4, 0);
       for (let k = 0; k < 6; k++) add(new THREE.IcosahedronGeometry(0.42, 1), P(0x4cc93a), Math.cos(k) * 0.3, 1.1 + (k % 3) * 0.3, Math.sin(k) * 0.3); break;
     case 'lamp': add(new THREE.CylinderGeometry(0.3, 0.35, 0.06, 20), W, 0, 0.03, 0); add(new THREE.CylinderGeometry(0.035, 0.035, 1.6, 8), W, 0, 0.8, 0);
-      add(new THREE.SphereGeometry(0.36, 20, 14), glow(0xfff2c8), 0, 1.8, 0); break;
+      add(new THREE.SphereGeometry(0.36, 20, 14), glow(c), 0, 1.8, 0); break;
     case 'globe': add(new THREE.CylinderGeometry(0.3, 0.4, 0.8, 20), W, 0, 0.4, 0); add(new THREE.SphereGeometry(0.42, 24, 16), P(0xffffff, { iridescence: 1, transparent: true, opacity: 0.55, roughness: 0 }), 0, 1.25, 0);
       add(new THREE.SphereGeometry(0.2, 16, 12), P(0x37d43a), 0, 1.25, 0); break;
-    case 'rug': add(new THREE.CircleGeometry(1.7, 40), P(0x9fe8ff), 0, 0.03, 0).rotation.x = -Math.PI / 2;
+    case 'rug': add(new THREE.CircleGeometry(1.7, 40), P(c), 0, 0.03, 0).rotation.x = -Math.PI / 2;
       add(new THREE.RingGeometry(1.2, 1.35, 40), P(0xffffff), 0, 0.04, 0).rotation.x = -Math.PI / 2; break;
+    case 'rugsq': add(new THREE.PlaneGeometry(3.2, 4.2), P(c), 0, 0.03, 0).rotation.x = -Math.PI / 2;
+      add(new THREE.PlaneGeometry(2.6, 3.6), P(0xffffff), 0, 0.035, 0).rotation.x = -Math.PI / 2; add(new THREE.PlaneGeometry(2.4, 3.4), P(c), 0, 0.04, 0).rotation.x = -Math.PI / 2; break;
+    case 'corner': box(3.4, 0.45, 1.1, W, 0, 0.25, -0.95); box(3.2, 0.18, 1.0, P(c), 0.1, 0.56, -0.9); box(3.4, 0.75, 0.25, P(c), 0, 0.85, -1.4);
+      box(1.1, 0.45, 1.9, W, -1.15, 0.25, 0.55); box(1.0, 0.18, 1.9, P(c), -1.1, 0.56, 0.55); box(0.25, 0.75, 3.0, P(c), -1.6, 0.85, 0);
+      [[0.6, -1.1], [-1.3, 0.9]].forEach(([x, z]) => add(new THREE.SphereGeometry(0.22, 14, 10), P(0xffd21e), x, 0.85, z)); break;
+    case 'bean': add(new THREE.SphereGeometry(0.6, 22, 14), P(c), 0, 0.38, 0).scale.set(1, 0.62, 1); add(new THREE.SphereGeometry(0.45, 18, 12), P(c), 0, 0.6, -0.32).scale.set(1.1, 0.9, 0.6); break;
+    case 'fire': box(2, 0.3, 0.8, W, 0, 0.15, 0); box(1.9, 0.9, 0.7, glass, 0, 0.75, 0); box(2, 0.1, 0.8, W, 0, 1.25, 0);
+      [[-0.4, 0xff8a1e], [0, 0xffd21e], [0.4, 0xff8a1e]].forEach(([x, col]) => add(new THREE.ConeGeometry(0.16, 0.6, 12), glow(col), x, 0.62, 0)); add(new THREE.ConeGeometry(0.1, 0.45, 10), glow(0xfff2c8), -0.15, 0.55, 0.1); break;
+    case 'piano': { const lid = add(new THREE.CylinderGeometry(0.9, 0.9, 0.35, 28, 1, false, 0, Math.PI), W, 0, 0.95, -0.3); lid.scale.set(1, 1, 1.5);
+      box(1.8, 0.35, 0.7, W, 0, 0.95, 0.45); box(1.6, 0.05, 0.25, P(0xffffff), 0, 1.15, 0.7); for (let k = 0; k < 7; k++) box(0.08, 0.04, 0.15, P(0x223040), -0.6 + k * 0.2, 1.18, 0.66);
+      [[-0.7, 0.5], [0.7, 0.5], [0, -1.2]].forEach(([x, z]) => cyl(0.06, 0.05, 0.8, W, x, 0.4, z, 10)); box(0.9, 0.08, 0.4, P(0x223040), -0.3, 1.5, -0.6).rotation.x = -0.6;
+      box(1.0, 0.45, 0.4, P(0xff8ac8), 0, 0.25, 1.0); break; }
+    case 'dining6': box(1.5, 0.08, 3.4, W, 0, 0.78, 0); [[-0.6, -1.5], [0.6, -1.5], [-0.6, 1.5], [0.6, 1.5]].forEach(([x, z]) => box(0.08, 0.76, 0.08, W, x, 0.38, z));
+      [-1, 0, 1].forEach((z) => { cyl(0.3, 0.28, 0.48, lime, -0.95, 0.24, z, 16); cyl(0.3, 0.28, 0.48, P(0x5fd3ff), 0.95, 0.24, z, 16); });
+      cyl(0.1, 0.08, 0.3, glass, 0, 0.97, -0.6, 14); ball(0.1, P(0xff4fa3), 0, 1.15, -0.6); cyl(0.3, 0.2, 0.1, W, 0, 0.87, 0.5); ball(0.1, P(0xff3b3b), 0.08, 0.95, 0.5); ball(0.1, P(0x9bd23c), -0.08, 0.95, 0.45); break;
+    case 'bar': box(2.6, 1.05, 0.6, W, 0, 0.53, -0.4); box(2.7, 0.08, 0.75, P(0x5fd3ff), 0, 1.09, -0.35); box(2.62, 0.08, 0.62, lime, 0, 0.6, -0.08);
+      [-0.7, 0.7].forEach((x) => { cyl(0.04, 0.04, 0.8, chrome, x, 0.4, 0.45, 8); cyl(0.25, 0.25, 0.08, P(0xff8ac8), x, 0.82, 0.45); cyl(0.22, 0.22, 0.03, chrome, x, 0.02, 0.45); });
+      cyl(0.05, 0.04, 0.2, glass, -0.5, 1.23, -0.4, 10); cyl(0.05, 0.04, 0.2, glass, 0.3, 1.23, -0.3, 10); ball(0.05, P(0xffd21e), 0.3, 1.36, -0.3); break;
+    case 'coffee': box(1.6, 0.9, 0.6, W, 0, 0.45, 0); box(1.62, 0.05, 0.62, lime, 0, 0.92, 0); box(0.4, 0.45, 0.35, chrome, -0.4, 1.17, -0.05);
+      cyl(0.06, 0.05, 0.1, P(0xffffff), -0.4, 1.0, 0.1, 10); [0.2, 0.4, 0.6].forEach((x, k) => cyl(0.06, 0.05, 0.1, P([0xff8ac8, 0x5fd3ff, 0xffd21e][k]), x, 1.0, 0, 10)); break;
+    case 'fruit': cyl(0.15, 0.2, 0.9, W, 0, 0.45, 0); add(new THREE.SphereGeometry(0.32, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), glass, 0, 1.15, 0);
+      [[0.1, 0, 0xff3b3b], [-0.1, 0.05, 0x9bd23c], [0, -0.1, 0xffa21f], [0.02, 0.1, 0xffd21e]].forEach(([x, z, col]) => ball(0.1, P(col), x, 1.0, z)); break;
+    case 'fridge': box(0.95, 2.0, 0.85, chrome, 0, 1.0, 0); box(0.02, 1.2, 0.04, W, 0.35, 1.2, 0.44); box(0.9, 0.02, 0.02, P(0x9fdcff), 0, 0.75, 0.43); break;
+    case 'single': box(1.3, 0.45, 2.3, W, 0, 0.23, 0); box(1.2, 0.2, 2.2, P(0xffffff), 0, 0.55, 0); box(1.24, 0.08, 1.5, P(c), 0, 0.68, 0.35);
+      box(1.4, 1.1, 0.15, W, 0, 0.55, -1.15); add(new THREE.SphereGeometry(0.3, 14, 10), P(0xffffff), 0, 0.75, -0.8).scale.set(1.4, 0.45, 0.8); break;
+    case 'bunk': [0.25, 1.55].forEach((y, k) => { box(1.3, 0.2, 2.3, W, 0, y, 0); box(1.24, 0.08, 1.5, P(k ? c : 0x5fd3ff), 0, y + 0.15, 0.35); add(new THREE.SphereGeometry(0.28, 14, 10), P(0xffffff), 0, y + 0.18, -0.8).scale.set(1.4, 0.45, 0.8); });
+      [[-0.65, -1.15], [0.65, -1.15], [-0.65, 1.15], [0.65, 1.15]].forEach(([x, z]) => box(0.1, 2.3, 0.1, W, x, 1.15, z));
+      box(0.06, 1.6, 0.06, lime, 0.68, 1.0, 0.7); box(0.06, 1.6, 0.06, lime, 0.68, 1.0, 1.1); for (let k = 0; k < 4; k++) box(0.06, 0.05, 0.46, lime, 0.68, 0.45 + k * 0.38, 0.9); box(1.3, 0.3, 0.06, glass, 0, 1.85, 1.12); break;
+    case 'wardrobe': box(2.4, 2.4, 0.65, W, 0, 1.2, 0); box(1.0, 2.1, 0.02, P(0xe8f6ff, { metalness: 1, roughness: 0.05 }), -0.6, 1.2, 0.33); box(1.0, 2.1, 0.02, P(0x9fdcff), 0.6, 1.2, 0.33);
+      box(0.04, 0.5, 0.04, chrome, 0, 1.2, 0.36); break;
+    case 'dresser': box(1.6, 0.95, 0.55, W, 0, 0.48, 0); [0.2, 0.5, 0.8].forEach((y, k) => box(1.5, 0.26, 0.02, P([0xff8ac8, 0x5fd3ff, 0x9be83a][k]), 0, y, 0.28));
+      ball(0.12, P(0xffd21e), -0.5, 1.07, 0); cyl(0.1, 0.12, 0.3, glass, 0.5, 1.1, 0, 12); break;
+    case 'night': box(0.6, 0.55, 0.5, W, 0, 0.28, 0); box(0.62, 0.04, 0.52, lime, 0, 0.57, 0); cyl(0.03, 0.03, 0.3, W, 0, 0.75, 0, 8); ball(0.16, glow(0xfff2c8), 0, 0.95, 0); break;
+    case 'tub': add(new THREE.CapsuleGeometry(0.48, 1.0, 8, 20), W, 0, 0.45, 0).rotation.x = Math.PI / 2;
+      add(new THREE.PlaneGeometry(0.8, 1.6), P(0x6fdcff, { emissive: 0x1a90c0, emissiveIntensity: 0.3 }), 0, 0.72, 0).rotation.x = -Math.PI / 2;
+      for (let k = 0; k < 6; k++) ball(0.08 + (k % 3) * 0.03, P(0xffffff, { transparent: true, opacity: 0.8 }), Math.sin(k * 2) * 0.25, 0.76, -0.6 + k * 0.24); cyl(0.03, 0.03, 0.5, chrome, 0, 1.0, -0.95, 8); break;
+    case 'vanity': box(1.3, 0.8, 0.55, P(0x9be83a), 0, 0.4, 0); box(1.3, 0.08, 0.6, W, 0, 0.84, 0); cyl(0.25, 0.2, 0.08, P(0xeafaff), 0, 0.9, 0.02);
+      cyl(0.025, 0.025, 0.25, chrome, 0, 1.0, -0.2, 8); add(new THREE.CircleGeometry(0.45, 28), P(0xe8f6ff, { metalness: 1, roughness: 0.05 }), 0, 1.6, -0.26); add(new THREE.TorusGeometry(0.46, 0.03, 8, 28), lime, 0, 1.6, -0.27); break;
+    case 'towel': [-0.4, 0.4].forEach((x) => cyl(0.025, 0.025, 1.4, chrome, x, 0.7, 0, 8)); cyl(0.025, 0.025, 0.85, chrome, 0, 1.35, 0, 8).rotation.z = Math.PI / 2;
+      box(0.7, 0.8, 0.05, P(0xff8ac8), 0, 1.0, 0.03); box(0.5, 0.5, 0.05, P(0xffd21e), 0, 1.15, -0.03); break;
+    case 'billiard': box(1.8, 0.2, 3.0, W, 0, 0.75, 0); box(1.5, 0.04, 2.7, P(0x2fb04a, { clearcoat: 0.2, roughness: 0.6 }), 0, 0.86, 0); [[-0.75, -1.35], [0.75, -1.35], [-0.75, 1.35], [0.75, 1.35]].forEach(([x, z]) => box(0.2, 0.65, 0.2, W, x, 0.33, z));
+      [[0, 0.6, 0xffffff], [0, -0.6, 0xffd21e], [0.1, -0.78, 0xff3b3b], [-0.1, -0.78, 0x1e8fff], [0, -0.96, 0xa45cff]].forEach(([x, z, col]) => ball(0.05, P(col), x, 0.93, z)); box(0.04, 0.04, 1.4, P(0xd9b07a), 0.3, 0.92, 1.0).rotation.y = 0.2; break;
+    case 'jukebox': box(1.0, 1.2, 0.7, P(0xff4fa3), 0, 0.6, 0); add(new THREE.CylinderGeometry(0.5, 0.5, 0.7, 24, 1, false, -Math.PI / 2, Math.PI), P(0xff4fa3), 0, 1.2, 0).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.42, 0.42, 0.72, 24, 1, false, -Math.PI / 2, Math.PI), glow(0xffd21e), 0, 1.2, 0).rotation.x = Math.PI / 2; box(0.7, 0.5, 0.02, glass, 0, 0.75, 0.36);
+      for (let k = 0; k < 4; k++) box(0.08, 0.9, 0.02, glow([0x5fd3ff, 0x9be83a, 0xff8ac8, 0xffa21f][k]), -0.35 + k * 0.23, 0.55, 0.37); break;
+    case 'desk': box(2.0, 0.08, 0.8, W, 0, 0.76, -0.35); box(0.08, 0.76, 0.7, lime, -0.9, 0.38, -0.35); box(0.08, 0.76, 0.7, lime, 0.9, 0.38, -0.35);
+      box(1.2, 0.65, 0.05, P(0x223040), 0, 1.25, -0.6); add(new THREE.PlaneGeometry(1.1, 0.56), SCREEN, 0, 1.25, -0.57); box(0.7, 0.03, 0.22, P(0x223040), 0, 0.82, -0.2);
+      cyl(0.3, 0.3, 0.1, P(0x0a74ff), 0, 0.5, 0.4); box(0.6, 0.7, 0.1, P(0x0a74ff), 0, 0.9, 0.7); cyl(0.04, 0.04, 0.45, chrome, 0, 0.25, 0.4, 8); break;
+    case 'scope': [0, 2.1, 4.2].forEach((a) => box(0.04, 1.1, 0.04, W, Math.sin(a) * 0.25, 0.5, Math.cos(a) * 0.25).rotation.set(Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25));
+      add(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 16), P(0x0a5fe8), 0, 1.25, 0.1).rotation.x = -0.9; ball(0.06, chrome, 0, 1.05, 0); break;
+    case 'palm': cyl(0.45, 0.35, 0.7, W, 0, 0.35, 0); for (let k = 0; k < 5; k++) cyl(0.09 - k * 0.01, 0.1 - k * 0.01, 0.4, P(0xb88a4a), Math.sin(k) * 0.05, 0.9 + k * 0.38, 0, 8);
+      for (let k = 0; k < 7; k++) { const a = k * 0.9, l = add(new THREE.SphereGeometry(0.6, 12, 6), P(0x37d43a), Math.cos(a) * 0.5, 2.55, Math.sin(a) * 0.5); l.scale.set(1, 0.12, 0.35); l.rotation.y = -a; l.rotation.z = -0.35; } break;
+    case 'flowers': cyl(0.16, 0.12, 0.45, glass, 0, 0.23, 0, 14); for (let k = 0; k < 6; k++) { const a = k * 1.05, x = Math.cos(a) * 0.15, z = Math.sin(a) * 0.15; cyl(0.015, 0.015, 0.4, P(0x37d43a), x * 0.6, 0.6, z * 0.6, 6);
+      ball(0.09, P(0xffffff), x, 0.82 + (k % 2) * 0.08, z).scale.set(1, 0.35, 1); ball(0.04, P(0xffd21e), x, 0.84 + (k % 2) * 0.08, z); } break;
+    case 'cactus': cyl(0.25, 0.2, 0.35, P(0xff8a1e), 0, 0.18, 0); add(new THREE.CapsuleGeometry(0.15, 0.5, 6, 12), P(0x4cc93a), 0, 0.75, 0); add(new THREE.CapsuleGeometry(0.08, 0.2, 6, 10), P(0x4cc93a), 0.18, 0.8, 0).rotation.z = -0.6; ball(0.06, P(0xff4fa3), 0, 1.15, 0); break;
+    case 'lava': cyl(0.15, 0.2, 0.2, chrome, 0, 0.1, 0, 14); cyl(0.12, 0.16, 0.55, P(0xa45cff, { transparent: true, opacity: 0.6, emissive: 0x6a2aff, emissiveIntensity: 0.6 }), 0, 0.48, 0, 14);
+      ball(0.06, glow(0xff8a1e), 0.02, 0.4, 0); ball(0.05, glow(0xff8a1e), -0.03, 0.62, 0); cyl(0.07, 0.12, 0.12, chrome, 0, 0.8, 0, 14); break;
+    case 'fountain': cyl(0.8, 0.85, 0.4, W, 0, 0.2, 0, 28); cyl(0.7, 0.7, 0.05, P(0x5fd3ff, { emissive: 0x1a90c0, emissiveIntensity: 0.3 }), 0, 0.38, 0, 28); cyl(0.08, 0.12, 0.9, W, 0, 0.8, 0, 12);
+      cyl(0.4, 0.15, 0.12, W, 0, 1.25, 0, 20); add(new THREE.SphereGeometry(0.22, 20, 14), P(0xffffff, { iridescence: 1, transparent: true, opacity: 0.6, roughness: 0 }), 0, 1.55, 0); break;
+    case 'bubbles': cyl(0.2, 0.25, 0.5, P(0x5fd3ff), 0, 0.25, 0, 16); cyl(0.12, 0.08, 0.15, W, 0, 0.55, 0, 12);
+      for (let k = 0; k < 9; k++) add(new THREE.SphereGeometry(0.07 + (k % 3) * 0.05, 14, 10), P(0xffffff, { iridescence: 1, transparent: true, opacity: 0.45, roughness: 0 }), Math.sin(k * 1.7) * 0.35, 0.8 + k * 0.17, Math.cos(k * 2.3) * 0.3); break;
+    case 'painting': [[-0.3, 0.15], [0.3, 0.15], [0, -0.3]].forEach(([x, z]) => box(0.04, 1.6, 0.04, P(0xd9b07a), x, 0.8, z)); box(0.9, 0.7, 0.04, W, 0, 1.25, 0.15);
+      add(new THREE.PlaneGeometry(0.8, 0.6), P(0x9fdcff), 0, 1.25, 0.18); ball(0.12, P(0xffd21e), 0.2, 1.4, 0.19).scale.set(1, 1, 0.1); add(new THREE.PlaneGeometry(0.8, 0.2), P(0x6fd14f), 0, 1.05, 0.185); break;
+    case 'clock': box(0.6, 2.0, 0.4, W, 0, 1.0, 0); cyl(0.22, 0.22, 0.04, P(0xffffff), 0, 1.6, 0.21, 24).rotation.x = Math.PI / 2; add(new THREE.TorusGeometry(0.23, 0.025, 8, 24), lime, 0, 1.6, 0.22);
+      box(0.02, 0.16, 0.02, P(0x223040), 0, 1.66, 0.24); box(0.12, 0.02, 0.02, P(0x223040), 0.05, 1.6, 0.24); box(0.3, 0.7, 0.02, glass, 0, 0.8, 0.21); ball(0.08, P(0xffd21e), 0, 0.6, 0.15); break;
   }
   g.userData.dyn = true;
   return g;
@@ -107,10 +221,11 @@ function createFurnisher(scene, flat) {
     if (!item.flat) { const r = rectOf(id, x, z, rot); e.col = { type: 'box', ...r, y0: Y - 1.5, y1: Y + 5, furniture: true }; colliders.push(e.col); markCollidersDirty(); }
     for (const [sx, sz, fo] of item.seats || []) {
       const c = Math.cos(rot), s = Math.sin(rot);
-      const seat = { x: x + sx * c + sz * s, z: z - sx * s + sz * c, y: Y, face: rot + fo, seat: true, sh: item.sh, place: item.name.toLowerCase() };
+      const seat = { x: x + sx * c + sz * s, z: z - sx * s + sz * c, y: Y, face: rot + fo, seat: true, sh: item.sh, lie: item.lie, lieH: item.lieH, place: item.name.toLowerCase() };
       e.seats.push(seat); playerHome.seats.push(seat);
     }
     if (item.bed) { e.bed = [x, z, Y]; playerHome.beds.push(e.bed); }
+    if (item.base === 'fridge') { e.fridge = [x, z, Y]; playerHome.fridges.push(e.fridge); }
     placed.push(e);
     return e;
   }
@@ -119,6 +234,7 @@ function createFurnisher(scene, flat) {
     if (e.col) { colliders.splice(colliders.indexOf(e.col), 1); markCollidersDirty(); }
     e.seats.forEach((s) => playerHome.seats.splice(playerHome.seats.indexOf(s), 1));
     if (e.bed) playerHome.beds.splice(playerHome.beds.indexOf(e.bed), 1);
+    if (e.fridge) playerHome.fridges.splice(playerHome.fridges.indexOf(e.fridge), 1);
     placed.splice(placed.indexOf(e), 1);
   }
   // startmøbler i lejligheden, hvis du ikke har gemt nogen endnu
@@ -127,13 +243,25 @@ function createFurnisher(scene, flat) {
     const toBack = Math.atan2(back[0], back[1]), toFront = Math.atan2(-back[0], -back[1]);
     const sc = Math.min(-1.9, -hw * 0.45), big = hw > 6;
     return [['rug', -hd + 3.1, sc, 0], ['tv', -hd + 0.5, sc, toBack], ['sofa', -hd + 5.5, sc, toFront], ['table', -hd + 3.1, sc, 0],
-      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.3), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ...(big ? [['plant', 2, -hw + 0.8, 0]] : []),
-      ...(flat.pent ? [['dining', 3, 2.8, 0], ['aquarium', -hd + 0.6, 3, toBack], ['arcade', -0.6, -hw + 0.8, Math.atan2(-side[0], -side[1])], ['chair', -hd + 3.1, -hw + 1, Math.atan2(-side[0], -side[1])], ['egg', 0.5, 2.6, toFront], ['plant', hd - 0.8, hw - 0.8, 0], ['globe', -3, 0.5, 0]] : [])]
+      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.36), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ['night', hd - 0.5, -hw + (big ? 3.9 : 3.0), toFront], ['wardrobe', hd - 1.7, Math.min(-1.45, -hw + 5.5) - 0.45, Math.atan2(-side[0], -side[1])], ...(big ? [['plant', 2, -hw + 0.8, 0]] : []),
+      ...(flat.pent ? [['dining', 1.2, 0.6, Math.atan2(side[0], side[1])], ['aquarium', -hd + 0.6, 3, toBack], ['arcade', -0.6, -hw + 0.8, Math.atan2(-side[0], -side[1])], ['chair', -hd + 3.1, -hw + 1, Math.atan2(-side[0], -side[1])], ['egg', -hd + 1.4, 1.6, toBack], ['palm', -hd + 0.9, -hw + 0.9, 0], ['piano', -hd + 2.2, hw * 0.25, toBack], ['globe', -3, 0.5, 0]] : [])]
       .map(([id, f, s2, rot]) => { const [dx, dz] = L(f, s2); return { id, dx, dz, rot }; });
   }
   return {
     flat, placed,
-    load(list) { (list || defaults()).forEach((p) => spawn(p.id, p.dx, p.dz, p.rot || 0)); },
+    load(list) {
+      if (list) { list.forEach((p) => byId[p.id] && spawn(p.id, p.dx, p.dz, p.rot || 0)); return; }
+      // startmøblerne skubbes lidt, hvis de står i vejen for en væg eller dør
+      const { back } = flat;
+      for (const p of defaults()) {
+        let ok = null;
+        for (let i = 0; i <= 60; i++) { const k = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.1;
+          const dx = p.dx + back[0] * k, dz = p.dz + back[1] * k;
+          if (valid(p.id, flat.cx + dx, flat.cz + dz, p.rot)) { ok = [dx, dz]; break; }
+        }
+        if (ok) spawn(p.id, ok[0], ok[1], p.rot);
+      }
+    },
     serialize: () => placed.map(({ id, dx, dz, rot }) => ({ id, dx: +dx.toFixed(2), dz: +dz.toFixed(2), rot: +rot.toFixed(3) })),
     inFlat: (p) => p.x > flat.rect.minX && p.x < flat.rect.maxX && p.z > flat.rect.minZ && p.z < flat.rect.maxZ && Math.abs(p.y - 0.7 - Y) < 1.5,
     placing: () => ghost && byId[ghost.id],

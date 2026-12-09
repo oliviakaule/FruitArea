@@ -635,9 +635,92 @@ function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyEl
   boxCol(...W(...kAt), ks / 2, ks / 2);
   const fAt = L(-hd + 1, hw - 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), fAt[0], Yo + 1.1, fAt[1], 1.2, 2.2, 1.2); boxCol(...W(...fAt), 0.6, 0.6);
   playerHome.fridges.push([...W(...L(-hd + 2.3, hw - 0.9)), floorY]);
+  rooms(scene, B, hf, { L, H, Yo });
   colY = null;
   B.flush(scene);
   return hf;
+}
+
+// Indervægge med døre: soveværelse og badeværelse i hver lejlighed
+export const doors = [];   // { pivot, base, open, x, z, y } svinger op, når du kommer tæt på
+let WM = null;
+function rooms(scene, B, hf, { L, H, Yo }) {
+  const { hw, hd, floorY, pent } = hf;
+  WM ??= {
+    low: { bed: new THREE.MeshPhysicalMaterial({ color: 0xffdcef, roughness: 0.3, clearcoat: 1 }), bath: new THREE.MeshPhysicalMaterial({ color: 0xc8f2ff, roughness: 0.3, clearcoat: 1 }) },
+    frost: { bed: new THREE.MeshPhysicalMaterial({ color: 0xffe6f4, roughness: 0.4, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 }),
+      bath: new THREE.MeshPhysicalMaterial({ color: 0xd8f6ff, roughness: 0.45, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 }) },
+    door: { bed: new THREE.MeshPhysicalMaterial({ color: 0xff9fd2, roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.88 }), bath: new THREE.MeshPhysicalMaterial({ color: 0x7fd8ff, roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.88 }) },
+    chrome: new THREE.MeshPhysicalMaterial({ color: 0xdde8f2, metalness: 0.9, roughness: 0.1 }),
+  };
+  const toW = (f, s2) => W(...L(f, s2)), T = 0.07, DW = 1.15, DH = 2.3;
+  const rectW = (f0, s0, f1, s1, pad = 0) => { const [x0, z0] = toW(f0, s0), [x1, z1] = toW(f1, s1); return { minX: Math.min(x0, x1) - pad, maxX: Math.max(x0, x1) + pad, minZ: Math.min(z0, z1) - pad, maxZ: Math.max(z0, z1) + pad }; };
+  const slab = (mat, r, y0, y1, grow = 0) => B.add(mat, new THREE.BoxGeometry(r.maxX - r.minX + grow, y1 - y0, r.maxZ - r.minZ + grow).translate((r.minX + r.maxX) / 2, floorY + (y0 + y1) / 2, (r.minZ + r.maxZ) / 2));
+  // en væg fra (f0,s0) til (f1,s1) med døre ved de givne afstande fra starten
+  const wall = (f0, s0, f1, s1, kind, at = []) => {
+    const len = Math.hypot(f1 - f0, s1 - s0), df = (f1 - f0) / len, ds = (s1 - s0) / len, P = (t) => [f0 + df * t, s0 + ds * t];
+    const cuts = [0]; at.forEach((t) => cuts.push(t - DW / 2, t + DW / 2)); cuts.push(len);
+    for (let i = 0; i < cuts.length; i += 2) {
+      if (cuts[i + 1] - cuts[i] < 0.05) continue;
+      const r = rectW(...P(cuts[i]), ...P(cuts[i + 1]), T);
+      slab(WM.low[kind], r, 0, 1.1); slab(M.lime, r, 1.1, 1.16, 0.04); slab(WM.frost[kind], r, 1.16, H - 0.02); slab(M.white, r, H - 0.12, H - 0.02, 0.03);
+      colliders.push({ type: 'box', ...r, y0: floorY - 1.5, y1: floorY + H });
+      hf.blocks.push(rectW(...P(cuts[i]), ...P(cuts[i + 1]), 0.12));
+    }
+    const [dx, dz] = (() => { const a = toW(...P(0)), b = toW(...P(1)); return [b[0] - a[0], b[1] - a[1]]; })();
+    const nf = -ds, ns = df;   // vinkelret på væggen
+    for (const t of at) {
+      const r = rectW(...P(t - DW / 2), ...P(t + DW / 2), T);
+      slab(WM.frost[kind], r, DH + 0.1, H - 0.02); slab(M.lime, r, DH, DH + 0.1, 0.06);
+      [t - DW / 2, t + DW / 2].forEach((e) => slab(M.lime, rectW(...P(e - 0.04), ...P(e + 0.04), T + 0.03), 0, DH));
+      // ingen møbler i døråbningen
+      const [cf, cs] = P(t); hf.blocks.push(rectW(cf - nf * 0.8 - df * DW / 2, cs - ns * 0.8 - ds * DW / 2, cf + nf * 0.8 + df * DW / 2, cs + ns * 0.8 + ds * DW / 2));
+      const pivot = new THREE.Group(), [hx, hz] = toW(...P(t - DW / 2 + 0.05)), base = Math.atan2(-dz, dx);
+      pivot.position.set(hx, floorY, hz); pivot.rotation.y = base;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(DW - 0.14, DH - 0.04, 0.06).translate((DW - 0.14) / 2, DH / 2, 0), WM.door[kind]);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), WM.chrome); knob.position.set(DW - 0.3, 1.05, 0.06);
+      const knob2 = knob.clone(); knob2.position.z = -0.06;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(DW - 0.3, 0.06, 0.07).translate((DW - 0.14) / 2, 1.6, 0), M.white);
+      pivot.add(panel, knob, knob2, stripe); panel.castShadow = true; scene.add(pivot);
+      const [cx2, cz2] = toW(cf, cs);
+      doors.push({ pivot, base, open: 0, x: cx2, z: cz2, y: floorY });
+    }
+  };
+  // soveværelset bagerst til venstre, badeværelset bagerst til højre, elevatoren i midten
+  const sA = Math.min(-1.45, -hw + 5.5), fB = hd - Math.min(5.5, hd * 0.9);
+  const sC = Math.max(1.6, hw - 4.6), fC = hd - 3.2;
+  wall(fB, -hw, fB, sA, 'bed', [sA + hw - 1.0]);
+  wall(fB, sA, hd, sA, 'bed');
+  wall(fC, sC, fC, hw, 'bath', [0.9]);
+  wall(fC, sC, hd, sC, 'bath');
+  const lab = (txt, f, s2) => { const sg = signMesh(txt); sg.scale.setScalar(0.22); const [x, z] = toW(f, s2); sg.position.set(x, floorY + DH + 0.45, z); sg.lookAt(...toW(f - 3, s2).flatMap((q, i) => (i === 0 ? [q, floorY + DH + 0.45] : [q]))); scene.add(sg); };
+  lab('Soveværelse', fB - 0.08, sA - 0.9); lab('Bad', fC - 0.08, sC + 0.9);
+  // badeværelset: bruser, badekar, toilet og håndvask
+  const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.15, clearcoat: 1, ...extra });
+  const tile = C(0xeafaff), pinkT = C(0x9fe6ff);
+  slab(tile, rectW(fC + 0.05, sC + 0.05, hd - 0.05, hw - 0.05), 0.0, 0.04);   // fliser
+  // bruser i hjørnet
+  { const r = rectW(hd - 1.45, hw - 1.45, hd - 0.1, hw - 0.1); slab(M.white, r, 0, 0.12); slab(pinkT, r, 0.12, 0.14, -0.15);
+    slab(M.glass, rectW(hd - 1.45, hw - 1.45, hd - 0.1, hw - 1.4), 0.12, 2.2); slab(M.glass, rectW(hd - 1.45, hw - 1.45, hd - 1.4, hw - 0.6), 0.12, 2.2);
+    const [sx, sz] = toW(hd - 0.55, hw - 0.55); B.add(WM.chrome, new THREE.CylinderGeometry(0.22, 0.22, 0.04, 20).translate(sx, floorY + 2.3, sz)); B.add(WM.chrome, new THREE.CylinderGeometry(0.025, 0.025, 2.3, 8).translate(...toW(hd - 0.15, hw - 0.15).flatMap((q, i) => (i === 0 ? [q, floorY + 1.15] : [q])))); }
+  // badekar langs ydervæggen
+  { const f0 = fC + 0.25, f1 = Math.min(fC + 2.0, hd - 1.55), r = rectW(f0, hw - 1.0, f1, hw - 0.12);
+    slab(M.white, r, 0, 0.55); slab(C(0x6fdcff, { emissive: 0x1a90c0, emissiveIntensity: 0.3, transparent: true, opacity: 0.85 }), rectW(f0 + 0.1, hw - 0.9, f1 - 0.1, hw - 0.22), 0.5, 0.56);
+    const [bx, bz] = toW((f0 + f1) / 2, hw - 0.56); boxCol(bx, bz, Math.abs(r.maxX - r.minX) / 2, Math.abs(r.maxZ - r.minZ) / 2);
+    for (let k = 0; k < 7; k++) { const [qx, qz] = toW(f0 + 0.2 + k * (f1 - f0 - 0.4) / 6, hw - 0.56 + Math.sin(k * 2.1) * 0.25); B.add(C(0xffffff, { transparent: true, opacity: 0.8 }), new THREE.SphereGeometry(0.09 + (k % 3) * 0.03, 10, 8).translate(qx, floorY + 0.6, qz)); }
+    const faceTo = Math.atan2(hf.back[0], hf.back[1]);
+    playerHome.seats.push({ x: bx, z: bz, y: floorY, face: faceTo, seat: true, lie: true, lieH: 0.25, place: 'badekarret' });
+    hf.blocks.push(r); }
+  // toilet og håndvask ved bagvæggen
+  { const [tx, tz] = toW(hd - 0.45, sC + 0.6); B.add(M.white, new THREE.CylinderGeometry(0.24, 0.2, 0.42, 18).translate(tx, floorY + 0.21, tz)); B.add(M.white, new THREE.CylinderGeometry(0.26, 0.26, 0.06, 18).translate(tx, floorY + 0.45, tz));
+    const tb = rectW(hd - 0.22, sC + 0.35, hd - 0.08, sC + 0.85); slab(M.white, tb, 0.45, 1.0); boxCol(tx, tz, 0.3, 0.3); hf.blocks.push(rectW(hd - 0.8, sC + 0.25, hd, sC + 0.95));
+    if (hw - 1.45 - (sC + 1.1) > 0.9) { const sm = sC + 1.1 + (hw - 1.45 - sC - 1.1) / 2, sk = rectW(hd - 0.6, sm - 0.4, hd - 0.1, sm + 0.4);
+      slab(M.white, sk, 0.7, 0.9); slab(M.lime, sk, 0, 0.7, -0.2); const [mx, mz] = toW(hd - 0.12, sm);
+      const mir = new THREE.Mesh(new THREE.CircleGeometry(0.4, 28), C(0xe8f6ff, { metalness: 1, roughness: 0.05 })); mir.position.set(mx, floorY + 1.6, mz); mir.lookAt(...toW(hd - 2, sm).flatMap((q, i) => (i === 0 ? [q, floorY + 1.6] : [q]))); scene.add(mir);
+      hf.blocks.push(rectW(hd - 0.8, sm - 0.5, hd, sm + 0.5)); }
+    // håndklæder på stang
+    slab(C(0xff8ac8), rectW(fC + 0.09, hw - 1.95, fC + 0.17, hw - 1.35), 0.95, 1.6); slab(C(0xffd21e), rectW(fC + 0.09, hw - 2.65, fC + 0.17, hw - 2.15), 1.0, 1.6); }
+  hf.rooms = { bed: rectW(fB, -hw, hd, sA), bath: rectW(fC, sC, hd, hw) };
 }
 
 // Penthousets tagterrasse: pool, boblebad, liggestole, planter og glasrækværk hele vejen rundt
