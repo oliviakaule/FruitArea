@@ -186,20 +186,6 @@ export function addDroplets(scene) {
 
 // Bløde skyer og solskin
 export function addSkyDecor(scene) {
-  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 1, transparent: true, opacity: 0.95 });
-  const clouds = [];
-  for (let i = 0; i < 12; i++) {
-    const c = new THREE.Group();
-    for (let k = 0; k < 6; k++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(rand(3, 6), 16, 12), cloudMat);
-      s.position.set(rand(-8, 8), rand(-1, 2), rand(-3, 3)); s.scale.y = 0.7;
-      c.add(s);
-    }
-    const a = Math.random() * Math.PI * 2, r = rand(100, 160);
-    c.position.set(Math.cos(a) * r, rand(80, 110), Math.sin(a) * r);
-    scene.add(c);
-    clouds.push(c);
-  }
   const glow = canvasTexture(256, 256, (g, w) => {
     const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,255,240,0.9)');
@@ -217,5 +203,5 @@ export function addSkyDecor(scene) {
     ring.position.set(x, 40, -150); ring.rotation.y = ry;
     scene.add(ring);
   });
-  return (dt) => clouds.forEach((c) => { c.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.005); });
+  return () => {};
 }

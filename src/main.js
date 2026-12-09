@@ -1,6 +1,11 @@
 // FruitArea – hop mellem svævende øer og saml frugt. Frutiger Aero-stil.
 import * as THREE from 'three';
-import { addEnvironment, addSkyline, addGlobe, addMeadows, addLeaves, addDroplets, addSkyDecor } from './world.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { addEnvironment, addGlobe, addLeaves, addDroplets, addSkyDecor } from './world.js';
+import { addCity, addTrees, addFlowers, addIslandDetails, waterMaterial, addCloudsAndPlane } from './details.js';
 
 const GAME_TIME = 90;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -9,15 +14,16 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcdeeff, 120, 320);
+scene.fog = new THREE.Fog(0xd8f2ff, 140, 420);
 addEnvironment(renderer, scene);
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 700);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 900);
 
 // Himmel
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
   uniforms: { top: { value: new THREE.Color(0x0a5fe8) }, bottom: { value: new THREE.Color(0xeafaff) } },
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -34,8 +40,8 @@ Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, f
 scene.add(sun);
 
 // Vand
-const water = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshPhysicalMaterial({
-  color: 0x0a8fff, emissive: 0x0a6fd0, emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.95, clearcoat: 0.6, envMapIntensity: 0.25 }));
+const waterFx = waterMaterial();
+const water = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), waterFx.mat);
 water.rotation.x = -Math.PI / 2;
 water.position.y = -3;
 scene.add(water);
@@ -45,7 +51,7 @@ const islandData = [
   [0, 0, 9, 0], [16, -6, 5, 1.5], [26, 6, 6, 3], [10, 14, 5, 2], [0, 25, 4.5, 3],
   [-16, 8, 6, 1.5], [-20, -6, 5, 2.5], [-6, -16, 5.5, 2], [5, -24, 4, 3], [27, -12, 5, 3.5],
 ];
-const grassMat = new THREE.MeshStandardMaterial({ color: 0x3fbf1f, roughness: 0.5 });
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x34b018, roughness: 0.5 });
 const dirtMat = new THREE.MeshStandardMaterial({ color: 0xc9a56b, roughness: 0.9 });
 const islands = islandData.map(([x, z, r, h]) => {
   const g = new THREE.Group();
@@ -59,24 +65,14 @@ const islands = islandData.map(([x, z, r, h]) => {
   return { x, z, r, y: h };
 });
 
-// Træer med runde, blanke kroner
 const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x4cc93a, roughness: 0.25, clearcoat: 0.8 });
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3c });
-islands.forEach((is, i) => {
-  if (i % 2) return;
-  const t = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 2), trunkMat); trunk.position.y = 1;
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(1.3, 24, 16), leafMat); crown.position.y = 2.6;
-  trunk.castShadow = crown.castShadow = true;
-  t.add(trunk, crown);
-  t.position.set(is.x + is.r * 0.55, is.y, is.z - is.r * 0.35);
-  scene.add(t);
-});
 
 // Frutiger Aero-verden omkring øerne
-addSkyline(scene);
-addMeadows(scene, islands);
-const updaters = [addGlobe(scene), addLeaves(scene, islands), addDroplets(scene), addSkyDecor(scene)];
+addCity(scene);
+addTrees(scene, islands);
+addFlowers(scene, islands);
+addIslandDetails(scene, islands);
+const updaters = [addGlobe(scene), addLeaves(scene, islands), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
 
 // Bobler i luften
 const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.95, thickness: 0.2, roughness: 0,
@@ -229,11 +225,16 @@ renderer.setAnimationLoop(() => {
   sun.position.set(player.position.x + 20, 40, player.position.z + 10);
   sun.target.position.copy(player.position);
   sun.target.updateMatrixWorld();
-  renderer.render(scene, camera);
+  composer.render();
 });
 
 player.position.set(0, 2, 0);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.5, 0.92));
+composer.addPass(new OutputPass());
 addEventListener('resize', () => {
+  composer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
