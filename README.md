@@ -18,6 +18,8 @@ Du har dit **eget hus** i den vestlige del af byen, som du låser op med din nø
 
 Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kommer lys i vinduerne, og stjernerne kommer frem. Parkpassere vander blomsterbedene, og en gadefejer holder pladsen ren. Lejlighedstårnene Himmelhuset og Havehuset har lobby med reception og elevatorer, og du bor selv på 21. sal i Himmelhuset. Når du tager elevatoren, kører en glaskabine op eller ned gennem tårnet, og du kan se etagerne og byen fare forbi.
 
+**Din lejlighed i Himmelhuset** er kæmpestor (50 × 45 m, ca. 10 gange større end før): den stikker ud til alle sider fra tårnet på 21. sal og har indendørs pool med liggestole, palmer, glaskugle-lamper og en elevatorkerne i glas.
+
 **Metroen:** fem stationer med glasindgange og et M-skilt (Centrum, Strandvejen, Vestbyen, Madgaden og Mallen). Tryk **E** ved indgangen for at gå ned, stil dig på perronen når toget holder, vælg station med **R** og stig på med **E**. Stationerne står på kortet (**M**).
 
 **Byen:** høje tårne med ting på nogle af tagene (have, vindmølle, helikopterplads, antenne, skærm og kuppel), en vandfaldspark hvor vandet falder ned fra Café Dråbens tårn, og luftballoner, fugle, et luftskib, drager og droner på himlen. Lejlighederne har Y2K-pynt (boblerør, glaskugle-lamper) og kataloget har en ✨ Y2K-kategori.

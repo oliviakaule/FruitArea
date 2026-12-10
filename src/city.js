@@ -560,7 +560,7 @@ function parkGarden(scene) {
 // ---------- Lejlighedstårn med lobby, reception og elevatorer ----------
 export const elevators = [];   // { name, lobby:[x,z], flat:[x,z], floorY } til spilleren
 export const pools = [];   // svømmebassiner man kan bade i: { rect, y } (y = vandoverfladen)
-function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0, desc = '', penthouse = null }) {
+function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0, desc = '', penthouse = null, bigFlat = null }) {
   const LH = 6;
   const b = hollow(scene, { id, name, u, v, w, d, h: LH, door, doorW: 4 });
   const [cx, cz] = W(u, v), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[door];
@@ -599,13 +599,15 @@ function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0
   B.flush(scene);
   // etagerne ovenpå
   const fh = 3.4, base = LH + 0.6, bw = w - 2, bd = d - 2;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(bw, floors * fh, bd), facadeMat(w, floors * fh));
-  body.position.set(cx, Y + base + (floors * fh) / 2, cz); body.castShadow = true; scene.add(body);
+  // tårnets krop (med et hul, hvor den store lejlighed stikker ud til alle sider)
+  const parts = bigFlat ? [[0, flat * fh], [(flat + 2) * fh, floors * fh]] : [[0, floors * fh]];
+  const bodies = parts.map(([a, b2]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, b2 - a, bd), facadeMat(w, b2 - a)); m.position.set(cx, Y + base + (a + b2) / 2, cz); m.castShadow = true; scene.add(m); return m; });
   const A = batcher();
-  const skip = new Set([flat + 1, penthouse ? floors - 1 : -1]);   // lejlighederne er to etager høje (højt til loftet)
+  const skip = new Set([flat + 1, penthouse ? floors - 1 : -1, ...(bigFlat ? [flat + 2] : [])]);   // lejlighederne er to etager høje (højt til loftet)
   for (let f = 1; f <= floors; f++) {
     const y = base + f * fh;
     if (!skip.has(f)) A.box(M.white, u, y - 0.15, v, bw + 0.8, 0.3, bd + 0.8);
+    if (bigFlat && (f === flat + 1 || f === flat + 2)) continue;
     for (const sd of [-1, 1]) for (let k = 0; k < Math.floor(bw / 6); k++) {
       const bu = u - bw / 2 + 3 + k * 6, bv = v + sd * (bd / 2 + 0.8);
       A.box(M.white, bu, y - fh + 0.15, bv, 4.4, 0.3, 1.6); A.box(M.glass, bu, y - fh + 0.8, bv + sd * 0.78, 4.4, 1, 0.06); A.box(M.lime, bu, y - fh + 1.33, bv + sd * 0.78, 4.44, 0.08, 0.1);
@@ -615,41 +617,108 @@ function lobbyTower(scene, { id, name, u, v, w, d, door, floors, flat, price = 0
   const top = base + floors * fh;
   A.box(M.white, u, top + 0.3, v, w, 0.6, d);
   if (!penthouse) { A.box(M.grass, u, top + 0.7, v, w - 2, 0.2, d - 2); for (let k = 0; k < 6; k++) A.ball(M.leaf, u + rand(-bw / 2 + 1, bw / 2 - 1), top + 1.3, v + rand(-bd / 2 + 1, bd / 2 - 1), rand(0.6, 1.1)); }
-  const shell = [body, ...A.flush(scene)];
+  const shell = [...bodies, ...A.flush(scene)];
   const lob = (o) => W(...at(depth - 1.8, o));
-  if (flat !== undefined) flatInside(scene, { id, u, v, bw, bd, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: penthouse ? lob(-1.8) : elevFront, floorNo: flat + 1, shell, fh, base, price, desc });
+  if (flat !== undefined) flatInside(scene, { id, u, v, bw: bigFlat ? bigFlat.w : bw, bd: bigFlat ? bigFlat.d : bd, core: bigFlat ? [bw, bd] : null, floorY: Y + base + flat * fh, name, dir, back, side, depth: bd / 2, lobbyElev: penthouse ? lob(-1.8) : elevFront, floorNo: flat + 1, shell, fh, base, price, desc });
   if (penthouse) {
     const pf = flatInside(scene, { id: `${id}-pent`, u, v, bw, bd, floorY: Y + base + (floors - 2) * fh, name, dir, back, side, depth: bd / 2, lobbyElev: lob(1.8), floorNo: floors - 1, shell, fh, base, price: penthouse.price, desc: penthouse.desc, pent: true });
     roofTerrace(scene, { u, v, bw, bd, deckY: Y + top + 0.6, pf, name });
   }
   return b;
 }
+// et rektangel i verden ud fra to hjørner i lejlighedens egne (f, s)-mål
+function wRect(L, f0, s0, f1, s1) { const [a, b] = W(...L(f0, s0)), [c, d] = W(...L(f1, s1)); return { minX: Math.min(a, c), maxX: Math.max(a, c), minZ: Math.min(b, d), maxZ: Math.max(b, d) }; }
+// et rektangel minus et hul: fire stykker rundt om hullet
+function splitRect(R, H) {
+  return [{ minX: R.minX, maxX: R.maxX, minZ: R.minZ, maxZ: H.minZ }, { minX: R.minX, maxX: R.maxX, minZ: H.maxZ, maxZ: R.maxZ },
+    { minX: R.minX, maxX: H.minX, minZ: H.minZ, maxZ: H.maxZ }, { minX: H.maxX, maxX: R.maxX, minZ: H.minZ, maxZ: H.maxZ }].filter((r) => r.maxX - r.minX > 0.01 && r.maxZ - r.minZ > 0.01);
+}
+// Den kæmpestore lejlighed: tyk hvid kant udenpå, skråstivere ned til tårnet, elevatorkerne i glas, indendørs pool, palmer og lounge
+function bigFlatExtras(scene, B, hf, { L, H, Yo, bw, bd, core, poolR, shell }) {
+  const { cx, cz, floorY, eHd, hw, hd } = hf, toW = (f, s2) => W(...L(f, s2));
+  const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.2, clearcoat: 1, ...extra });
+  const X = batcher();
+  // udenpå: bund og tag med grønne bånd, og stivere ned til tårnet
+  X.add(M.white, new THREE.BoxGeometry(bw + 0.6, 0.9, bd + 0.6).translate(cx, floorY - 0.5, cz));
+  X.add(M.white, new THREE.BoxGeometry(bw + 0.6, 0.7, bd + 0.6).translate(cx, floorY + H + 0.4, cz));
+  X.add(M.lime, new THREE.BoxGeometry(bw + 0.7, 0.14, bd + 0.7).translate(cx, floorY - 0.1, cz));
+  X.add(M.lime, new THREE.BoxGeometry(bw + 0.7, 0.14, bd + 0.7).translate(cx, floorY + H + 0.8, cz));
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    const a = new THREE.Vector3(cx + sx * (core[0] / 2 - 0.2), floorY - 16, cz + sz * (core[1] / 2 - 0.2)), b = new THREE.Vector3(cx + sx * (bw / 2 - 1.5), floorY - 0.9, cz + sz * (bd / 2 - 1.5));
+    const len = a.distanceTo(b), g = new THREE.CylinderGeometry(0.28, 0.4, len, 12);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    X.add(M.white, g);
+  }
+  // bobler på taget
+  for (let k = 0; k < 10; k++) X.ball(new THREE.MeshPhysicalMaterial({ color: 0xbff0ff, roughness: 0, clearcoat: 1, transparent: true, opacity: 0.55 }), cx - CITY.x + rand(-hw + 2, hw - 2), floorY - Y + H + 1.2, cz - CITY.z + rand(-hd + 2, hd - 2), rand(0.4, 1.1));
+  shell.push(...X.flush(scene));
+  // elevatorkerne i glas omkring elevatoren
+  { const [x, z] = toW(eHd + 1.1, 0);
+    B.add(new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, roughness: 0, transparent: true, opacity: 0.3, emissive: 0x2ab0e0, emissiveIntensity: 0.3, depthWrite: false }), new THREE.CylinderGeometry(1.5, 1.5, H, 28, 1, true).translate(x, floorY + H / 2, z));
+    B.add(M.lime, new THREE.TorusGeometry(1.5, 0.07, 8, 36).rotateX(Math.PI / 2).translate(x, floorY + 0.1, z));
+    colliders.push({ type: 'circle', x, z, r: 1.4, y0: floorY - 1.5, y1: floorY + H });
+    hf.blocks.push({ minX: x - 1.6, maxX: x + 1.6, minZ: z - 1.6, maxZ: z + 1.6 }); }
+  // indendørs pool, sænket ned i gulvet
+  { const P = poolR, depth = 1.2, pw = P.maxX - P.minX, pd = P.maxZ - P.minZ, px = (P.minX + P.maxX) / 2, pz = (P.minZ + P.maxZ) / 2;
+    upperFloors.push({ rect: P, y: floorY - depth }); pools.push({ rect: P, y: floorY - 0.15 });
+    B.add(C(0x5fd3ff), new THREE.BoxGeometry(pw, 0.05, pd).translate(px, floorY - depth, pz));
+    [[px, P.minZ, pw, 0.05], [px, P.maxZ, pw, 0.05], [P.minX, pz, 0.05, pd], [P.maxX, pz, 0.05, pd]].forEach(([x, z, a, b2]) => B.add(C(0xbff0ff), new THREE.BoxGeometry(a, depth, b2).translate(x, floorY - depth / 2, z)));
+    B.add(new THREE.MeshPhysicalMaterial({ color: 0x38c8ff, emissive: 0x0a7ad0, emissiveIntensity: 0.35, roughness: 0, transparent: true, opacity: 0.6, depthWrite: false }), new THREE.BoxGeometry(pw, depth - 0.15, pd).translate(px, floorY - depth / 2 - 0.08, pz));
+    [[px, P.minZ - 0.15, pw + 0.6, 0.3], [px, P.maxZ + 0.15, pw + 0.6, 0.3], [P.minX - 0.15, pz, 0.3, pd], [P.maxX + 0.15, pz, 0.3, pd]].forEach(([x, z, a, b2]) => B.add(M.white, new THREE.BoxGeometry(a, 0.1, b2).translate(x, floorY + 0.05, z)));
+    hf.blocks.push({ minX: P.minX - 0.4, maxX: P.maxX + 0.4, minZ: P.minZ - 0.4, maxZ: P.maxZ + 0.4 });
+    // liggestole langs poolen
+    [5, 9, 13].forEach((s2) => { const [x, z] = toW(-9.6, s2), face = Math.atan2(-hf.back[0], -hf.back[1]);
+      B.add(M.white, new THREE.BoxGeometry(0.8, 0.3, 2).rotateY(face).translate(x, floorY + 0.15, z)); B.add(C(0xff8ac8), new THREE.BoxGeometry(0.75, 0.1, 1.9).rotateY(face).translate(x, floorY + 0.35, z));
+      upperSeats.push({ x, z, y: floorY, face: face + Math.PI, seat: true, lie: true, lieH: 0.45, place: 'liggestolen ved poolen' });
+      hf.blocks.push({ minX: x - 1.1, maxX: x + 1.1, minZ: z - 1.1, maxZ: z + 1.1 }); }); }
+  // palmer i store krukker rundt i lejligheden
+  for (const [f, s2] of [[-hd + 1.2, -hw + 1.2], [-hd + 1.2, 8], [hd - 1.2, hw - 1.2], [-1, -hw + 1.2], [-1, 16.5], [-10, 1.5], [3, 1.5], [6, -8]]) {
+    const [x, z] = toW(f, s2);
+    B.add(M.white, new THREE.CylinderGeometry(0.55, 0.42, 0.9, 18).translate(x, floorY + 0.45, z));
+    B.add(C(0x8a6a3a, { clearcoat: 0.2 }), new THREE.CylinderGeometry(0.1, 0.14, 2.6, 8).translate(x, floorY + 2.1, z));
+    for (let k = 0; k < 6; k++) B.add(M.leaf, new THREE.SphereGeometry(0.75, 10, 6).scale(1.4, 0.22, 0.55).rotateY(k * 1.05).translate(x + Math.sin(k * 1.05) * 0.8, floorY + 3.3, z + Math.cos(k * 1.05) * 0.8));
+    colliders.push({ type: 'circle', x, z, r: 0.6, y0: floorY - 1.5, y1: floorY + 5 });
+    hf.blocks.push({ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7 });
+  }
+  // flere hængende glaskugler og lysringe i loftet
+  const cols = [0xff8ac8, 0x5fd3ff, 0x9be83a, 0xffd21e, 0xa45cff];
+  for (let k = 0; k < 16; k++) {
+    const [x, z] = toW(rand(-hd + 3, hd - 3), rand(-hw + 3, hw - 3)), drop = rand(1.4, 3), y = floorY + H - drop, c = cols[k % 5];
+    B.add(new THREE.MeshBasicMaterial({ color: 0xdde8f2 }), new THREE.CylinderGeometry(0.01, 0.01, drop, 4).translate(x, y + drop / 2, z));
+    B.add(new THREE.MeshPhysicalMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0, clearcoat: 1, transparent: true, opacity: 0.85 }), new THREE.SphereGeometry(0.32, 20, 14).translate(x, y, z));
+  }
+  [[-hd + 10, 9], [8, -12], [8, 12], [-12, -12]].forEach(([f, s2]) => { const [x, z] = toW(f, s2); B.add(new THREE.MeshBasicMaterial({ color: 0xbff0ff }), new THREE.TorusGeometry(2.2, 0.08, 8, 48).rotateX(Math.PI / 2).translate(x, floorY + H - 0.05, z)); });
+}
+
 // Din lejlighed oppe i tårnet: hele etagen, med glas hele vejen rundt og udsigt over byen
 export const homeFlats = [];   // lejligheder du kan eje: { id, name, floorNo, price, cx, cz, rect, floorY, back, side, hw, hd, elev }
-function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo, shell, fh, base, price, desc, pent = false }) {
+function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyElev, floorNo, shell, fh, base, price, desc, pent = false, core = null }) {
   const H = 2 * fh - 0.45;   // højt til loftet: lejligheden går over to etager
   const [cx, cz] = W(u, v), hw = bw / 2 - 0.3, hd = bd / 2 - 0.3;
   const rect = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
   buildings.push({ id: `flat-${id}`, name: pent ? `Penthouset i ${name}` : `Lejligheden i ${name}`, rect, ceil: floorY + H, floorY });
-  upperFloors.push({ rect, y: floorY });
+  const L = (f, s2) => [u + back[0] * f + side[0] * s2, v + back[1] * f + side[1] * s2];
+  const big = !!core, eHd = big ? (Math.abs(back[0]) ? core[0] : core[1]) / 2 - 0.3 : hd;   // elevatoren sidder i tårnets kerne
+  const poolR = big ? wRect(L, -8, 3, 1, 15) : null;
+  if (poolR) for (const r of splitRect(rect, poolR)) upperFloors.push({ rect: r, y: floorY }); else upperFloors.push({ rect, y: floorY });
   colY = [floorY - 1.5, floorY + 5];
   [[cx, rect.minZ, hw, 0.1], [cx, rect.maxZ, hw, 0.1], [rect.minX, cz, 0.1, hd], [rect.maxX, cz, 0.1, hd]].forEach(([x, z, a, b2]) => colliders.push({ type: 'box', minX: x - a, maxX: x + a, minZ: z - b2, maxZ: z + b2, y0: floorY - 1.5, y1: floorY + H }));
   const B = batcher(), Yo = floorY - Y;
   const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.25, clearcoat: 0.6, ...extra });
   // indvendige glasruder og gulv
-  B.add(Y2K.floor(), new THREE.BoxGeometry(bw - 0.4, 0.06, bd - 0.4).translate(cx, floorY + 0.03, cz));
+  if (poolR) for (const r of splitRect({ minX: cx - bw / 2 + 0.2, maxX: cx + bw / 2 - 0.2, minZ: cz - bd / 2 + 0.2, maxZ: cz + bd / 2 - 0.2 }, poolR)) B.add(Y2K.floor(), new THREE.BoxGeometry(r.maxX - r.minX, 0.06, r.maxZ - r.minZ).translate((r.minX + r.maxX) / 2, floorY + 0.03, (r.minZ + r.maxZ) / 2));
+  else B.add(Y2K.floor(), new THREE.BoxGeometry(bw - 0.4, 0.06, bd - 0.4).translate(cx, floorY + 0.03, cz));
   [[0, -hd, bw - 0.4, 0.05], [0, hd, bw - 0.4, 0.05], [-hw, 0, 0.05, bd - 0.4], [hw, 0, 0.05, bd - 0.4]].forEach(([ox, oz, a, b2]) => B.add(M.glass, new THREE.BoxGeometry(a, H, b2).translate(cx + ox, floorY + H / 2, cz + oz)));
   B.add(new THREE.MeshStandardMaterial({ color: 0xf4f8fb, emissive: 0xdde8f0, emissiveIntensity: 0.7 }), new THREE.BoxGeometry(bw - 0.4, 0.05, bd - 0.4).translate(cx, floorY + H + 0.05, cz));   // loft
   // lysbånd oppe under loftet
   B.add(M.lime, new THREE.BoxGeometry(bw - 0.5, 0.08, 0.12).translate(cx, floorY + H - 0.1, cz - bd / 2 + 0.45)); B.add(M.lime, new THREE.BoxGeometry(bw - 0.5, 0.08, 0.12).translate(cx, floorY + H - 0.1, cz + bd / 2 - 0.45));
   // elevator ved bagvæggen (samme side som i lobbyen)
-  const L = (f, s2) => [u + back[0] * f + side[0] * s2, v + back[1] * f + side[1] * s2];
   const steel = C(0xd0e0ee, { metalness: 0.85, roughness: 0.12 });
-  const [eu, ev] = L(hd - 0.2, 0); B.box(steel, eu, Yo + 1.4, ev, Math.abs(back[0]) ? 0.2 : 1.6, 2.8, Math.abs(back[0]) ? 1.6 : 0.2);
+  const [eu, ev] = L(eHd - 0.2, 0); B.box(steel, eu, Yo + 1.4, ev, Math.abs(back[0]) ? 0.2 : 1.6, 2.8, Math.abs(back[0]) ? 1.6 : 0.2);
   B.box(M.lime, eu, Yo + 2.95, ev, Math.abs(back[0]) ? 0.25 : 2, 0.15, Math.abs(back[0]) ? 2 : 0.25);
-  const flatElev = W(...L(hd - 1.6, 0));
+  const flatElev = W(...L(eHd - 1.6, 0));
   elevators.push({ name, lobby: lobbyElev, flat: flatElev, floorY, floorNo, shell, fh, base: Y + base, y0: Y, home: true, flatId: id });
-  const hf = { id, name, floorNo, price, desc, pent, cx, cz, rect, floorY, back, side, hw, hd, elev: flatElev, blocks: [] };
+  const hf = { id, name, floorNo, price, desc, pent, cx, cz, rect, floorY, back, side, hw, hd, eHd, elev: flatElev, blocks: [] };
   homeFlats.push(hf); if (!playerHome.flat) playerHome.flat = hf;
   // møblerne stiller du selv (se furnish.js)
   // køkken med køleskab og spisebord
@@ -660,6 +729,7 @@ function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyEl
   playerHome.fridges.push([...W(...L(-hd + 2.3, hw - 0.9)), floorY]);
   rooms(scene, B, hf, { L, H, Yo });
   y2kDecor(scene, B, hf, { L, H, Yo, bw, bd });
+  if (big) bigFlatExtras(scene, B, hf, { L, H, Yo, bw, bd, core, poolR, shell });
   colY = null;
   B.flush(scene);
   return hf;
@@ -692,7 +762,7 @@ function y2kDecor(scene, B, hf, { L, H, Yo, bw, bd }) {
   // boblesøjler på hver side af elevatoren
   const tubeGlass = new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, roughness: 0, transparent: true, opacity: 0.35, emissive: 0x2ab0e0, emissiveIntensity: 0.5, depthWrite: false });
   [-1.12, 1.12].forEach((sd) => {
-    const [x, z] = toW(hd - 0.45, sd), th = Math.min(3.2, H - 0.6);
+    const [x, z] = toW(hf.eHd - 0.45, sd), th = Math.min(3.2, H - 0.6);
     B.add(tubeGlass, new THREE.CylinderGeometry(0.22, 0.22, th, 20).translate(x, floorY + th / 2 + 0.25, z));
     B.add(M.white, new THREE.CylinderGeometry(0.3, 0.34, 0.25, 20).translate(x, floorY + 0.12, z)); B.add(M.white, new THREE.CylinderGeometry(0.3, 0.26, 0.2, 20).translate(x, floorY + th + 0.35, z));
     const g = new THREE.Group(), list = [];
@@ -980,7 +1050,7 @@ function buildBlocks(scene) {
   entrance(scene, -31.4, -40, Math.PI / 2, 'Biblioteket', 'visit', 'Jeg skal låne en bog.');
   entrance(scene, 50, -51, 0, 'Skolen', 'visit', 'Jeg skal i skole.');
   entrance(scene, 58, -30.4, 0, 'Biografen', 'visit', 'Jeg skal i biografen!');
-  lobbyTower(scene, { id: 'himmel', name: 'Himmelhuset', u: 43, v: 43, w: 18, d: 16, door: 'n', floors: 28, flat: 20, desc: 'Familielejlighed med stor stue og udsigt over parken',
+  lobbyTower(scene, { id: 'himmel', name: 'Himmelhuset', u: 43, v: 43, w: 18, d: 16, door: 'n', floors: 28, flat: 20, bigFlat: { w: 50, d: 45 }, desc: 'Kæmpe familielejlighed (2250 m²) der stikker ud til alle sider, med indendørs pool og udsigt over hele byen',
     penthouse: { price: 3500, desc: 'Penthouse på de øverste etager med pool, boblebad, liggestole og tagterrasse' } });
   lobbyTower(scene, { id: 'have', name: 'Havehuset', u: 60, v: 60, w: 12, d: 12, door: 'e', floors: 19, flat: 16, price: 600, desc: 'Lille hyggelig lejlighed med altaner og grønne planter' });
   lobbyTower(scene, { id: 'sol', name: 'Solhuset', u: 87, v: 50, w: 11, d: 11, door: 'w', floors: 36, flat: 31, price: 1000, desc: 'Lys lejlighed tæt på togbanen og stranden' });
