@@ -15,6 +15,7 @@ import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf
 import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools, doors } from './city.js';
 import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
 import { createMap } from './map.js';
+import { addSkyLife } from './skylife.js';
 import { createFurnishers, CATALOG, CATS, byId, SCREEN } from './furnish.js';
 import { createService } from './jobplay.js';
 import { createPhone } from './phone.js';
@@ -94,7 +95,7 @@ addTrees(scene, spots(190, 12, 235).map(([x, y, z]) => [x, y, z, 1.1 + Math.rand
 addFlowers(scene, [...spots(3600, 0, 235), ...spots(900, 20, 90)]);
 addRestingBubbles(scene, spots(30, 10, 200));
 const leafSpots = spots(10, 15, 120).map(([x, y, z]) => ({ x, y, z, r: 1.5 }));
-const updaters = [updateBeach, addGlobe(scene), addLeaves(scene, leafSpots), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
+const updaters = [addSkyLife(scene, { city: { x: CITY.x, y: CITY.y, z: CITY.z }, low: localStorage.getItem('fruitarea-grafik') === 'low' }), updateBeach, addGlobe(scene), addLeaves(scene, leafSpots), addDroplets(scene), addSkyDecor(scene), addCloudsAndPlane(scene), waterFx.update];
 cheapenMaterials(scene);
 freezeStatic(scene);
 

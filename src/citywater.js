@@ -92,6 +92,26 @@ export function addCityWater(scene, { water, spots, low = false }) {
   const fish = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), fishMat); fish.scale.set(0.7, 0.8, 1.8); fish.visible = false; fish.userData.dyn = true; scene.add(fish);
   let jump = null, jumpWait = 3;
 
+  // 6) vandfald: to lag rindende vand, skum og tåge forneden
+  const fallTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(120,210,255,0.55)'; g.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 70; i++) { const x = Math.random() * 128, l = 30 + Math.random() * 120, y = Math.random() * 256; g.fillStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.5})`; g.fillRect(x, y, 1 + Math.random() * 3, l); g.fillRect(x, y - 256, 1 + Math.random() * 3, l); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const falls = (spots.falls || []).map((f) => {
+    const H = f.top - f.bottom, layers = [];
+    [[1, 0, 1.0], [0.92, 0.15, 1.6]].forEach(([sc, off, sp], li) => {
+      const geo = new THREE.PlaneGeometry(f.w * sc, H, 1, 16), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i), u = (H / 2 - y) / H; p.setZ(i, Math.min(1, u * 6) * 1.2 + u * 0.4); }   // buer ud over kanten
+      const tex = fallTex.clone(); tex.needsUpdate = true; tex.repeat.set(1.5, H / 12);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: li ? 0.7 : 0.85 }));
+      m.position.set(f.x, f.bottom + H / 2, f.z - off); m.rotation.y = Math.PI; m.userData.dyn = true; scene.add(m); layers.push({ tex, sp });
+    });
+    const mist = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), transparent: true, opacity: 0.5, depthWrite: false })); mist.scale.set(f.w * 1.6, 3, 1); mist.position.set(f.x, f.bottom + 1, f.z - 1.6); mist.userData.dyn = true; scene.add(mist);
+    jets.push({ x: f.x, y: f.bottom, z: f.z - 1.6, vx: 0, vy: 3, vz: -0.6, rate: 60, floor: f.bottom, phase: 0, mode: 'steady', spread: 1.4, wide: f.w * 0.45 });
+    spots.pools.push({ ...f.pool, noJets: true });
+    return { f, layers, mist };
+  });
+
   // 6) springvandets glaskugle drejer og vipper
   const orb = spots.fountain.orb, orbY = orb ? orb.position.y : 0, jetMesh = spots.fountain.jet;
 
@@ -107,7 +127,7 @@ export function addCityWater(scene, { water, spots, low = false }) {
       else if (j.mode === 'pulse') { const s = 0.5 + 0.5 * Math.sin(t * 0.9 + j.phase); vy = j.vy * (0.45 + 0.55 * s); }
       if (!on) continue;
       j.carry = (j.carry || 0) + j.rate * dt;
-      while (j.carry >= 1) { j.carry--; emit(j.x, j.y, j.z, j.vx, vy, j.vz, j.spread ?? 0.25); }
+      while (j.carry >= 1) { j.carry--; emit(j.x + (j.wide ? (Math.random() - 0.5) * 2 * j.wide : 0), j.y, j.z, j.vx, vy, j.vz, j.spread ?? 0.25); }
     }
     for (let i = 0; i < MAX; i++) {
       if (life[i] <= 0) continue;
@@ -123,6 +143,7 @@ export function addCityWater(scene, { water, spots, low = false }) {
       if (life[i] <= 0) pos[o + 1] = -999;
     }
     geo.attributes.position.needsUpdate = true;
+    for (const fl of falls) { for (const L of fl.layers) L.tex.offset.y += dt * L.sp; fl.mist.material.opacity = 0.4 + Math.sin(t * 2) * 0.1; if (Math.random() < dt * 4) splash(fl.f.x + rand(-fl.f.w / 2, fl.f.w / 2), fl.f.bottom, fl.f.z - rand(1, 2.5), 1.2); }
     // ringe
     ringT += dt; if (ringT > 0.5) { ringT = 0; const f = spots.fountain, a = rand(0, 6.28); splash(f.x + Math.cos(a) * rand(0.5, 2.5), f.y, f.z + Math.sin(a) * rand(0.5, 2.5), 1); }
     for (const r of rings) if (r.visible) { const u = (r.userData.t += dt * 0.8); const s = (0.2 + u * 1.6) * (r.userData.s || 1); r.scale.set(s, s, s); r.material.opacity = 0.6 * (1 - u); if (u >= 1) r.visible = false; }

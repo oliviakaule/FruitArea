@@ -10,29 +10,29 @@ const RAINBOW = [0xff3b3b, 0xff8a1e, 0xffd21e, 0x9be83a, 0x37d43a, 0x5fd3ff, 0x1
 
 // Restauranterne i Madgaden (samme navne som før, så jobbene virker)
 export const RESTAURANTS = [
-  { name: 'Pizzeria Boble', u: -59.5, col: 0xff8a1e, kitchen: 'oven', counter: { item: 'food', what: 'et stykke pizza', name: 'pizzaen' } },
-  { name: 'Bageriet', u: -40.5, col: 0xe8b070, kitchen: 'bakery', counter: { item: 'food', what: 'en kanelsnegl', name: 'kanelsneglen' } },
-  { name: 'Sushi Bølgen', u: -9.5, col: 0x5fd3ff, kitchen: 'sushi', counter: { item: 'food', what: 'en sushi', name: 'sushien' } },
-  { name: 'Juicebaren', u: 9.5, col: 0x9be83a, kitchen: 'juice', counter: { item: 'cup', what: 'en kiwi-juice', name: 'juicen' } },
-  { name: 'Burgerhuset', u: 40.5, col: 0xffd21e, kitchen: 'grill', counter: { item: 'food', what: 'en burger', name: 'burgeren' } },
-  { name: 'Nudelbaren', u: 59.5, col: 0xff4fa3, kitchen: 'pots', counter: { item: 'food', what: 'en nudelsuppe', name: 'suppen' } },
+  { name: 'Pizzeria Boble', upper: 26, roof: 'garden', u: -59.5, col: 0xff8a1e, kitchen: 'oven', counter: { item: 'food', what: 'et stykke pizza', name: 'pizzaen' } },
+  { name: 'Bageriet', upper: 40, roof: null, u: -40.5, col: 0xe8b070, kitchen: 'bakery', counter: { item: 'food', what: 'en kanelsnegl', name: 'kanelsneglen' } },
+  { name: 'Sushi Bølgen', upper: 32, roof: 'screen', u: -9.5, col: 0x5fd3ff, kitchen: 'sushi', counter: { item: 'food', what: 'en sushi', name: 'sushien' } },
+  { name: 'Juicebaren', upper: 46, roof: 'turbine', u: 9.5, col: 0x9be83a, kitchen: 'juice', counter: { item: 'cup', what: 'en kiwi-juice', name: 'juicen' } },
+  { name: 'Burgerhuset', upper: 30, roof: null, u: 40.5, col: 0xffd21e, kitchen: 'grill', counter: { item: 'food', what: 'en burger', name: 'burgeren' } },
+  { name: 'Nudelbaren', upper: 38, roof: 'antenna', u: 59.5, col: 0xff4fa3, kitchen: 'pots', counter: { item: 'food', what: 'en nudelsuppe', name: 'suppen' } },
 ];
 
 // Butikkerne rundt i byen (lokale koordinater for midten, dørens side)
 export const SHOPS = [
-  { id: 'super', name: 'Frugtmarkedet', type: 'super', u: 61.5, v: 41.5, w: 13, d: 19, door: 'e', h: 6, col: 0x37d43a, title: 'Kassemedarbejder',
+  { id: 'super', upper: 44, roof: 'turbine', name: 'Frugtmarkedet', type: 'super', u: 61.5, v: 41.5, w: 13, d: 19, door: 'e', h: 6, col: 0x37d43a, title: 'Kassemedarbejder',
     items: [['et net æbler', 10, { item: 'food' }], ['en flaske kiwi-saft', 12, { item: 'cup' }], ['en pose chips', 15, { item: 'food' }], ['en vandmelon', 25, { item: 'food' }], ['en is fra frysedisken', 12, { item: 'ice' }]] },
-  { id: 'clothes', name: 'Tøjhuset', type: 'clothes', u: 41, v: 61.5, w: 18, d: 13, door: 's', h: 5.5, col: 0xff4fa3, title: 'Ekspedient',
+  { id: 'clothes', upper: 52, roof: 'garden', name: 'Tøjhuset', type: 'clothes', u: 41, v: 61.5, w: 18, d: 13, door: 's', h: 5.5, col: 0xff4fa3, title: 'Ekspedient',
     items: [['en mintgrøn dragt', 50, { color: 0x3fe0b0 }], ['en koralrød dragt', 50, { color: 0xff6a5a }], ['en himmelblå dragt', 50, { color: 0x6fc8ff }], ['en hvid perledragt', 60, { color: 0xf2f6ff }], ['en guld-dragt', 90, { color: 0xffc83a }]] },
-  { id: 'hair', name: 'Frisør Boble-Klip', type: 'hair', u: -40.5, v: -62.5, w: 17, d: 12, door: 'n', h: 5, col: 0xa45cff, title: 'Frisør',
+  { id: 'hair', upper: 36, roof: 'dome', name: 'Frisør Boble-Klip', type: 'hair', u: -40.5, v: -62.5, w: 17, d: 12, door: 'n', h: 5, col: 0xa45cff, title: 'Frisør',
     items: [['en klipning', 30], ['en flaske boble-shampoo', 15], ['noget hårvoks med glimmer', 18]] },
-  { id: 'kiosk', name: 'Kiosken på Hjørnet', type: 'kiosk', u: -61, v: -41, w: 13, d: 16, door: 'w', h: 5, col: 0xff3b3b, title: 'Kioskassistent',
+  { id: 'kiosk', upper: 30, roof: null, name: 'Kiosken på Hjørnet', type: 'kiosk', u: -61, v: -41, w: 13, d: 16, door: 'w', h: 5, col: 0xff3b3b, title: 'Kioskassistent',
     items: [['en pose slik', 10, { item: 'food' }], ['en sodavand', 12, { item: 'cup' }], ['en avis', 8], ['en softice', 12, { item: 'ice' }], ['et tegneserieblad', 12]] },
-  { id: 'bike', name: 'Cykelbutikken', type: 'bike', u: 40.5, v: -39.5, w: 17, d: 14, door: 's', h: 5.5, col: 0x1e8fff, title: 'Cykelmekaniker',
+  { id: 'bike', upper: 40, roof: 'antenna', name: 'Cykelbutikken', type: 'bike', u: 40.5, v: -39.5, w: 17, d: 14, door: 's', h: 5.5, col: 0x1e8fff, title: 'Cykelmekaniker',
     items: [['en cykelhjelm', 35], ['en ringeklokke', 10], ['en lygte til cyklen', 15], ['en boble-cykel', 150]] },
-  { id: 'icecream', name: 'Isbutikken Frost', type: 'ice', u: -59.5, v: 14.5, w: 17, d: 9, door: 's', h: 4.5, col: 0x9fe8ff, title: 'Is-sælger',
+  { id: 'icecream', upper: 28, roof: 'garden', name: 'Isbutikken Frost', type: 'ice', u: -59.5, v: 14.5, w: 17, d: 9, door: 's', h: 4.5, col: 0x9fe8ff, title: 'Is-sælger',
     counter: { item: 'ice', what: 'en is med tre kugler', group: 'is' } },
-  { id: 'plants', name: 'Plantehuset', type: 'plants', u: -40.5, v: 14.5, w: 17, d: 9, door: 's', h: 4.5, col: 0x4cc93a, title: 'Gartner i butikken',
+  { id: 'plants', upper: 34, roof: null, name: 'Plantehuset', type: 'plants', u: -40.5, v: 14.5, w: 17, d: 9, door: 's', h: 4.5, col: 0x4cc93a, title: 'Gartner i butikken',
     items: [['en potteplante', 20], ['en buket tulipaner', 18], ['en lille palme', 35], ['en pose blomsterfrø', 6]] },
 ];
 
@@ -243,7 +243,7 @@ export function buildShops(scene, kit) {
   // ---------- restaurant ----------
   function restaurant(r) {
     const spec = { id: `rest-${r.u}`, name: r.name, u: r.u, v: 88, w: 17, d: 10, door: 'n', h: 5, col: r.col };
-    hollow(scene, { id: spec.id, name: r.name, u: spec.u, v: spec.v, w: spec.w, d: spec.d, h: spec.h, door: 'n', doorW: 3.6 });
+    hollow(scene, { id: spec.id, name: r.name, u: spec.u, v: spec.v, w: spec.w, d: spec.d, h: spec.h, door: 'n', doorW: 3.6, upper: r.upper, roof: r.roof });
     const F = frame(spec); spec.F = F; basics(F, spec);
     const { bx, col, D, Wd, at } = F;
     // disk med varer og personale, køkken bagved
@@ -278,7 +278,7 @@ export function buildShops(scene, kit) {
     // markise og skilt ud mod gaden
     bx(C(r.col), -0.9, 0, 3.7, 1.6, Wd * 0.6, 0.15);
     if (r.name === 'Pizzeria Boble') {
-      const [a, b] = at(-2.2, 4.5), [x, z] = W(a, b), sg = signMesh('Bud søges'); sg.scale.setScalar(0.45); sg.position.set(x, Y + 2.3, z); sg.rotation.y = F.faceOut; scene.add(sg);
+      const [a, b] = at(-2.2, 4.5), [x, z] = W(a, b);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2), M.white); pole.position.set(x, Y + 1, z); scene.add(pole);
       const [ra, rb] = at(-3.4, 4.5), [rx, rz] = W(ra, rb);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 28), M.lime); ring.rotation.x = -Math.PI / 2; ring.position.set(rx, Y + 0.06, rz); scene.add(ring);
@@ -288,7 +288,7 @@ export function buildShops(scene, kit) {
 
   RESTAURANTS.forEach(restaurant);
   for (const spec of SHOPS) {
-    hollow(scene, { id: spec.id, name: spec.name, u: spec.u, v: spec.v, w: spec.w, d: spec.d, h: spec.h || 5, door: spec.door, doorW: 3.6 });
+    hollow(scene, { id: spec.id, name: spec.name, u: spec.u, v: spec.v, w: spec.w, d: spec.d, h: spec.h || 5, door: spec.door, doorW: 3.6, upper: spec.upper, roof: spec.roof });
     const F = frame(spec); spec.F = F; basics(F, spec);
     spec.menu = (spec.items || []).filter((it) => !it[2]?.color).map(([what, , ex]) => [what, ex?.item || 'box']);
     if (!spec.menu.length) spec.menu = [['en pose', 'box']];
