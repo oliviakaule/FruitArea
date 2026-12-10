@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY } from './terrain.js';
 import { buildShops, doorClear } from './shops.js';
+import { addCityWater } from './citywater.js';
+const waterSpots = { pools: [], fountain: null, pond: null };
 import { addTrees } from './details.js';
 import { glowMats } from './weather.js';
 
@@ -742,7 +744,7 @@ function buildBlocks(scene) {
   // Midten (0,0): plads med vandspejl, springvand, frugtboder og bænke
   [[-9, -1], [9, -1]].forEach(([u, v]) => {
     const [x, z] = W(u, v);
-    const pool = new THREE.Mesh(new THREE.BoxGeometry(9, 0.3, 16), M.water); pool.position.set(x, Y + 0.12, z); scene.add(pool);
+    const pool = new THREE.Mesh(new THREE.BoxGeometry(9, 0.3, 16), M.water); pool.position.set(x, Y + 0.12, z); scene.add(pool); waterSpots.pools.push({ x, z, w: 9, d: 16, y: Y + 0.27 });
     box(scene, M.white, x, Y + 0.15, z - 8.2, 9.6, 0.4, 0.4, false); box(scene, M.white, x, Y + 0.15, z + 8.2, 9.6, 0.4, 0.4, false);
     box(scene, M.white, x - 4.7, Y + 0.15, z, 0.4, 0.4, 16.8, false); box(scene, M.white, x + 4.7, Y + 0.15, z, 0.4, 0.4, 16.8, false);
     boxCol(x, z, 4.9, 8.4);
@@ -755,7 +757,8 @@ function buildBlocks(scene) {
     const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.45, 4, 16, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, roughness: 0 }));
     jet.position.set(fx, Y + 2.8, fz);
     const orb = new THREE.Mesh(new THREE.SphereGeometry(1.1, 32, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, thickness: 0.3, roughness: 0, iridescence: 1, transparent: true }));
-    orb.position.set(fx, Y + 5.3, fz); scene.add(basin, pool, jet, orb); circCol(fx, fz, 4);
+    orb.position.set(fx, Y + 5.3, fz); scene.add(basin, pool, jet, orb); circCol(fx, fz, 4); orb.userData.dyn = true; jet.userData.dyn = true;
+    waterSpots.fountain = { x: fx, z: fz, r: 3.3, y: Y + 0.85, orb, jet };
     [0, 1.6, 3.2, 4.7].forEach((a) => poi('look', 'springvandet', Math.sin(a) * 5.2, -12 + Math.cos(a) * 5.2, a + Math.PI));
   }
   fruitStall(scene, -12, 12, 'frugtboden'); fruitStall(scene, 12, 12, 'frugtboden');
@@ -830,7 +833,7 @@ function buildBlocks(scene) {
   {
     const [px, pz] = W(0, 50);
     const lawn = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), M.grass); lawn.rotation.x = -Math.PI / 2; lawn.position.set(px, Y + 0.04, pz); lawn.receiveShadow = true; scene.add(lawn);
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(6, 48), M.water); pond.rotation.x = -Math.PI / 2; pond.position.set(px, Y + 0.07, pz); scene.add(pond);
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(6, 48), M.water); pond.rotation.x = -Math.PI / 2; pond.position.set(px, Y + 0.07, pz); scene.add(pond); waterSpots.pond = { x: px, z: pz, r: 6, y: Y + 0.07 };
     const rim = new THREE.Mesh(new THREE.TorusGeometry(6, 0.25, 8, 48), M.white); rim.rotation.x = Math.PI / 2; rim.position.set(px, Y + 0.1, pz); scene.add(rim);
     circCol(px, pz, 6.2);
     const track = new THREE.Mesh(new THREE.RingGeometry(12, 13.6, 64), new THREE.MeshStandardMaterial({ color: 0xd9c48e, roughness: 0.8 }));
@@ -1254,6 +1257,7 @@ export function buildCity(scene) {
   busStops(scene);
   outerRoads(scene);
   const train = monorail(scene);
+  const waterLife = addCityWater(scene, { water: M.water, spots: waterSpots, low: (() => { try { return localStorage.getItem('fruitarea-grafik') === 'low'; } catch { return false; } })() });
   // biler: hver bil kører ad én vej og kommer ind fra den anden side
   const cars = [];
   LINES.forEach((L, li) => [1, -1].forEach((dir) => ['x', 'z'].forEach((axis) => {
@@ -1278,6 +1282,7 @@ export function buildCity(scene) {
       if (d < 2.2 && d > 0.01 && !player.userData.riding) { const k = (2.2 - d) / d; player.position.x += (player.position.x - x) * k; player.position.z += (player.position.z - z) * k; }
     }
     train();
+    waterLife(dt, t);
     fishes.forEach((f) => { const a = t * f.sp + f.ph; f.fish.position.set(f.c.x + Math.cos(a) * f.r, f.c.y + f.y + Math.sin(t + f.ph) * 0.2, f.c.z + Math.sin(a) * f.r); f.fish.rotation.y = -a + (f.sp > 0 ? 0 : Math.PI); });
     adClock += dt; if (adClock > 0.25) { adClock = 0; let n = 0; for (const s of screens) { s.obj.getWorldPosition(_sp); if (_sp.distanceToSquared(player.position) < 3600 && n < 6) { s.draw(t); n++; } } }
   };
