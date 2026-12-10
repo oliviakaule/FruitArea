@@ -1,6 +1,6 @@
 // Kortet over byen (M): bygninger, veje, stranden, dine lejligheder og hvor du er
 import { CITY, BEACH_X } from './terrain.js';
-import { buildings, homeFlats, elevators, LINES } from './city.js';
+import { buildings, homeFlats, elevators, LINES, metro } from './city.js';
 
 export function createMap({ owns, homeId, player, camYaw, onGuide, onGoHome }) {
   const el = document.getElementById('map'), cv = document.getElementById('map-cv'), g = cv.getContext('2d'), list = document.getElementById('map-list');
@@ -27,13 +27,18 @@ export function createMap({ owns, homeId, player, camYaw, onGuide, onGoHome }) {
     // bygninger
     g.font = `600 ${Math.round(w / 62)}px system-ui, sans-serif`; g.textAlign = 'center';
     for (const b of buildings) {
-      if (b.hidden || !b.rect || b.id?.startsWith('flat-')) continue;
+      if (b.hidden || !b.rect || b.id?.startsWith('flat-') || b.metro) continue;
       const r = b.rect; g.fillStyle = 'rgba(120,190,255,0.75)'; g.strokeStyle = '#fff'; g.lineWidth = 2;
       g.beginPath(); g.roundRect(sx(r.minX), sz(r.minZ), sx(r.maxX) - sx(r.minX), sz(r.maxZ) - sz(r.minZ), 4); g.fill(); g.stroke();
     }
     for (const b of buildings) {
-      if (b.hidden || !b.rect || b.id?.startsWith('flat-') || !b.name || homeFlats.some((f) => f.name === b.name)) continue;
+      if (b.hidden || !b.rect || b.id?.startsWith('flat-') || b.metro || !b.name || homeFlats.some((f) => f.name === b.name)) continue;
       const r = b.rect; g.fillStyle = '#06406b'; g.fillText(b.name, sx((r.minX + r.maxX) / 2), sz((r.minZ + r.maxZ) / 2) + 4);
+    }
+    // metrostationer
+    for (const st of metro?.stations || []) {
+      const [x, z] = st.entrance; g.fillStyle = '#0a74ff'; g.beginPath(); g.arc(sx(x), sz(z), w / 110, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.fillText('M', sx(x), sz(z) + w / 280);
     }
     g.fillStyle = '#0a5fe8'; g.fillText('Stranden', sx(165), sz(CITY.z - 60));
     // dine lejligheder

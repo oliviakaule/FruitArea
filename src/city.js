@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY } from './terrain.js';
 import { buildShops, doorClear } from './shops.js';
 import { addCityWater } from './citywater.js';
+import { buildMetro, UNDER_Y } from './metro.js';
 const waterSpots = { pools: [], fountain: null, pond: null, falls: [] };
 import { addTrees } from './details.js';
 import { glowMats } from './weather.js';
@@ -128,6 +129,7 @@ export function pushOut(p, rad) {
   if (gridN !== colliders.length) buildGrid();
   for (const c of grid.get(key(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) || EMPTY) {
     if (c.off || (c.y0 !== undefined && (p.y < c.y0 || p.y > c.y1))) continue;
+    if (c.y0 === undefined && p.y < CITY.y - 6) continue;   // under jorden (metroen)
     if (c.type === 'circle') {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + rad;
       if (d < min && d > 1e-4) { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
@@ -146,7 +148,7 @@ export function pushOut(p, rad) {
 // Krydser en lige linje en bygning? (til NPC'ernes vejvalg)
 export function segmentBlocked(ax, az, bx, bz) {
   for (const c of colliders) {
-    if (c.off || (c.y0 !== undefined && c.y0 > 3) || c.type !== 'box' || (c.maxX - c.minX < 2 && c.maxZ - c.minZ < 2)) continue;
+    if (c.off || (c.y0 !== undefined && (c.y0 > 3 || c.y1 < CITY.y - 3)) || c.type !== 'box' || (c.maxX - c.minX < 2 && c.maxZ - c.minZ < 2)) continue;
     const minX = c.minX - 0.8, maxX = c.maxX + 0.8, minZ = c.minZ - 0.8, maxZ = c.maxZ + 0.8;
     let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
     const clip = (p, q) => { if (Math.abs(p) < 1e-9) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
@@ -635,7 +637,7 @@ function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyEl
   const B = batcher(), Yo = floorY - Y;
   const C = (hex, extra = {}) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.25, clearcoat: 0.6, ...extra });
   // indvendige glasruder og gulv
-  B.add(new THREE.MeshPhysicalMaterial({ color: 0xeef6fb, roughness: 0.05, clearcoat: 1 }), new THREE.BoxGeometry(bw - 0.4, 0.06, bd - 0.4).translate(cx, floorY + 0.03, cz));
+  B.add(Y2K.floor(), new THREE.BoxGeometry(bw - 0.4, 0.06, bd - 0.4).translate(cx, floorY + 0.03, cz));
   [[0, -hd, bw - 0.4, 0.05], [0, hd, bw - 0.4, 0.05], [-hw, 0, 0.05, bd - 0.4], [hw, 0, 0.05, bd - 0.4]].forEach(([ox, oz, a, b2]) => B.add(M.glass, new THREE.BoxGeometry(a, H, b2).translate(cx + ox, floorY + H / 2, cz + oz)));
   B.add(new THREE.MeshStandardMaterial({ color: 0xf4f8fb, emissive: 0xdde8f0, emissiveIntensity: 0.7 }), new THREE.BoxGeometry(bw - 0.4, 0.05, bd - 0.4).translate(cx, floorY + H + 0.05, cz));   // loft
   // lysbånd oppe under loftet
@@ -657,9 +659,56 @@ function flatInside(scene, { id, u, v, bw, bd, floorY, name, back, side, lobbyEl
   const fAt = L(-hd + 1, hw - 0.9); B.box(C(0xc8d8e8, { metalness: 0.8, roughness: 0.15 }), fAt[0], Yo + 1.1, fAt[1], 1.2, 2.2, 1.2); boxCol(...W(...fAt), 0.6, 0.6);
   playerHome.fridges.push([...W(...L(-hd + 2.3, hw - 0.9)), floorY]);
   rooms(scene, B, hf, { L, H, Yo });
+  y2kDecor(scene, B, hf, { L, H, Yo, bw, bd });
   colY = null;
   B.flush(scene);
   return hf;
+}
+
+// Y2K / Frutiger Aero-stil i lejlighederne: blankt aqua-gulv med bobler, boblesøjler, hængende lamper og blanke bånd
+const Y2K = {
+  _floor: null,
+  floor() {
+    if (this._floor) return this._floor;
+    const t = canvasTex(512, 512, (g, w) => {
+      const grd = g.createRadialGradient(w / 2, w / 2, 20, w / 2, w / 2, w * 0.75); grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.55, '#dff6ff'); grd.addColorStop(1, '#a8e6ff');
+      g.fillStyle = grd; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 46; i++) { const x = Math.random() * w, y = Math.random() * w, r = 6 + Math.random() * 30; g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.25, 0, 7); g.fill(); }
+      g.strokeStyle = 'rgba(155,232,58,0.6)'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, w * 0.8); g.bezierCurveTo(w * 0.3, w * 0.6, w * 0.7, w, w, w * 0.75); g.stroke();
+    });
+    this._floor = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3 });
+    return this._floor;
+  },
+};
+function y2kDecor(scene, B, hf, { L, H, Yo, bw, bd }) {
+  const { hd, hw, floorY, cx, cz } = hf, toW = (f, s2) => W(...L(f, s2));
+  const aqua = new THREE.MeshPhysicalMaterial({ color: 0x3fc8ff, emissive: 0x0a7ad0, emissiveIntensity: 0.35, roughness: 0.05, clearcoat: 1 });
+  // blankt aqua-bånd forneden på glasvæggene og et lysende bånd under loftet
+  [[0, -bd / 2 + 0.25, bw - 0.5, 0.08], [0, bd / 2 - 0.25, bw - 0.5, 0.08], [-bw / 2 + 0.25, 0, 0.08, bd - 0.5], [bw / 2 - 0.25, 0, 0.08, bd - 0.5]].forEach(([ox, oz, a, b2]) => {
+    B.add(aqua, new THREE.BoxGeometry(a, 0.35, b2).translate(cx + ox, floorY + 0.2, cz + oz));
+    B.add(new THREE.MeshBasicMaterial({ color: 0x9fe8ff }), new THREE.BoxGeometry(a, 0.06, b2).translate(cx + ox, floorY + H - 0.35, cz + oz));
+  });
+  // boblesøjler på hver side af elevatoren
+  const tubeGlass = new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, roughness: 0, transparent: true, opacity: 0.35, emissive: 0x2ab0e0, emissiveIntensity: 0.5, depthWrite: false });
+  [-1.12, 1.12].forEach((sd) => {
+    const [x, z] = toW(hd - 0.45, sd), th = Math.min(3.2, H - 0.6);
+    B.add(tubeGlass, new THREE.CylinderGeometry(0.22, 0.22, th, 20).translate(x, floorY + th / 2 + 0.25, z));
+    B.add(M.white, new THREE.CylinderGeometry(0.3, 0.34, 0.25, 20).translate(x, floorY + 0.12, z)); B.add(M.white, new THREE.CylinderGeometry(0.3, 0.26, 0.2, 20).translate(x, floorY + th + 0.35, z));
+    const g = new THREE.Group(), list = [];
+    for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.035 + Math.random() * 0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); b.position.set((Math.random() - 0.5) * 0.2, Math.random() * th, (Math.random() - 0.5) * 0.2); g.add(b); list.push(b); }
+    g.position.set(x, floorY + 0.25, z); g.userData.dyn = true; scene.add(g); spinners.push({ rise: list, h: th });
+  });
+  // hængende glas-kuglelamper i stuen
+  const cols = [0xff8ac8, 0x5fd3ff, 0x9be83a, 0xffd21e, 0xa45cff];
+  for (let k = 0; k < 5; k++) {
+    const f = -hd + 1.6 + (k % 3) * 1.4, s2 = -hw * 0.4 + (k - 2) * 0.9, [x, z] = toW(f, s2), drop = 1.6 + (k % 3) * 0.7, y = floorY + H - drop;
+    B.add(new THREE.MeshBasicMaterial({ color: 0xdde8f2 }), new THREE.CylinderGeometry(0.01, 0.01, drop, 4).translate(x, y + drop / 2, z));
+    B.add(new THREE.MeshPhysicalMaterial({ color: cols[k], emissive: cols[k], emissiveIntensity: 0.9, roughness: 0, clearcoat: 1, transparent: true, opacity: 0.85 }), new THREE.SphereGeometry(0.28, 20, 14).translate(x, y, z));
+    B.add(new THREE.MeshBasicMaterial({ color: 0xffffff }), new THREE.SphereGeometry(0.07, 8, 6).translate(x - 0.1, y + 0.12, z + 0.1));
+  }
+  // rund lysende ring i loftet over stuen
+  { const [x, z] = toW(-hd + 3, -hw * 0.4); B.add(new THREE.MeshBasicMaterial({ color: 0xbff0ff }), new THREE.TorusGeometry(1.6, 0.07, 8, 40).rotateX(Math.PI / 2).translate(x, floorY + H - 0.05, z)); }
 }
 
 // Indervægge med døre: soveværelse og badeværelse i hver lejlighed
@@ -824,7 +873,7 @@ function buildBlocks(scene) {
   // samtalepladser (to og to)
   [[0, 3], [0, 8], [-15, 10]].forEach(([u, v]) => { poi('chat', 'pladsen', u - 0.8, v, Math.PI / 2, { pair: true }); poi('chat', 'pladsen', u + 0.8, v, -Math.PI / 2, { pair: true }); });
 
-  // Nord (0,-50): Boblemallen med to etager og mange butikker
+  // Nord (0,-51): Boblemallen med tre etager og 33 butikker med vægge
   bigMall(scene);
 
   // Øst (50,0): Kontortårn med lobby
@@ -954,99 +1003,137 @@ function buildBlocks(scene) {
 }
 const fishes = [];
 
-// ---------- Boblemallen: to etager, en glaselevator og en masse butikker ----------
+// ---------- Boblemallen: tre etager, en glaselevator og en masse butikker ----------
 export const shopCounters = [];   // diske kun for spilleren (også på 1. sal): { x, z, y, name, items:[[hvad, pris, ekstra]], k }
 export const upperSeats = [];     // pladser på 1. sal, som kun spilleren bruger
-const MALL_Y2 = 6.5;              // 1. sal i mallen
+const MALL_Y2 = 6.5, MALL_Y3 = 13;  // 1. og 2. sal i mallen
 const MALL_SHOPS = [
-  // navn, farver, varer på hylden, varer man kan købe [hvad, pris, {color|item|catalog}], etage, u, v, retning
-  ['Boble Mode', [0xff4fa3, 0x5fd3ff, 0x9be83a, 0xffd21e, 0xa45cff], 'box', [['en blank lyserød dragt', 45, { color: 0xff4fa3 }], ['en kiwi-grøn dragt', 45, { color: 0x37d43a }], ['en solgul dragt', 45, { color: 0xffc21e }], ['en lilla dragt', 45, { color: 0xa45cff }], ['en havblå dragt', 45, { color: 0x0a74ff }]], 0, -13.5, -63.5, 0],
-  ['Isbaren', [0xff9ad0, 0xfff2b0, 0x9fe8ff, 0xffffff], 'ball', [['en is', 12, { item: 'ice' }]], 0, -6.75, -63.5, 0],
-  ['Glas & Gadgets', [0x223040, 0x5fd3ff, 0xc8d8e8], 'screen', [['en boble-telefon', 90], ['et par trådløse høretelefoner', 60], ['en lille robot', 75]], 0, 6.75, -63.5, 0],
-  ['Hop Sko', [0xffffff, 0xff8a1e, 0x1e8fff, 0x9be83a], 'box', [['et par hoppesko', 55], ['et par glitter-gummistøvler', 40]], 0, 13.5, -63.5, 0],
-  ['Boble Bolig', [0x5fd3ff, 0xffffff, 0x9be83a, 0xff8ac8], 'box', [['møbelkataloget', 0, { catalog: true }]], 0, -14.5, -54, Math.PI / 2],
-  ['Legetøjsbutikken', [0xff3b3b, 0xffd21e, 0x1e8fff, 0x37d43a, 0xff4fa3], 'ball', [['en hoppebold', 15], ['en bamse', 30], ['en drage', 25]], 0, -14.5, -45, Math.PI / 2],
-  ['Apoteket', [0xffffff, 0x37d43a, 0xdff6ff], 'bottle', [['et plaster med bobler', 8], ['noget solcreme', 22]], 0, -14.5, -37, Math.PI / 2],
-  ['Boghandlen', [0x1e8fff, 0xff8a1e, 0xa45cff, 0x37d43a, 0xff3b3b], 'thin', [['en eventyrbog', 25], ['et tegneserieblad', 12], ['en bog om fisk', 20]], 0, 14.5, -54, -Math.PI / 2],
-  ['Blomsterbutikken', [0xff4fa3, 0xffd21e, 0xff8a1e, 0xffffff, 0xa45cff], 'ball', [['en buket solsikker', 18], ['en lille kaktus', 12]], 0, 14.5, -45, -Math.PI / 2],
-  ['Juicebar Kiwi', [0x9be83a, 0xffa21f, 0xff4fa3], 'bottle', [['en kiwi-smoothie', 15, { item: 'cup' }]], 0, 14.5, -37, -Math.PI / 2],
-  ['Sportsbutikken', [0xff8a1e, 0xffffff, 0x1e8fff, 0x37d43a], 'ball', [['en fodbold', 25], ['et par løbesko', 60], ['en skateboard', 70]], 1, -13.5, -65, 0],
-  ['Glimmer Smykker', [0xffd86a, 0xe8f4ff, 0xff9ad0], 'gem', [['en glitrende halskæde', 80], ['en ring med en boble', 50]], 1, -6.75, -65, 0],
-  ['Dyrehandlen', [0xffa21f, 0x5fd3ff, 0x9be83a], 'bowl', [['en guldfisk i en glaskugle', 35], ['en hamster-legebold', 20]], 1, 6.75, -65, 0],
-  ['Spil & Konsol', [0x0a74ff, 0x9be83a, 0x223040, 0xff4fa3], 'screen', [['et nyt spil', 45], ['en glas-controller', 55]], 1, 13.5, -65, 0],
-  ['Musikbutikken', [0xff3b3b, 0x1e8fff, 0xffd21e, 0xffffff], 'bottle', [['en ukulele', 65], ['et par trommestikker', 15]], 1, -15, -52, Math.PI / 2],
-  ['Parfumeriet', [0xff9ad0, 0xa45cff, 0x9fe8ff, 0xffffff], 'bottle', [['en duft af regn', 40], ['en duft af kiwi', 40]], 1, -15, -42, Math.PI / 2],
-  ['Kunstgalleriet', [0x5fd3ff, 0xff4fa3, 0x9be83a, 0xffd21e], 'thin', [['et lille maleri af havet', 70]], 1, 15, -52, -Math.PI / 2],
-  ['Bobleriet Café', [0xffffff, 0x9be83a, 0x5fd3ff], 'ball', [['en kakao med skum', 15, { item: 'cup' }], ['en muffin', 18, { item: 'food' }]], 1, 15, -42, -Math.PI / 2],
+  // navn, farver, varer på hylderne, varer man kan købe [hvad, pris, {color|item|catalog}]
+  // stueetagen
+  ['Boble Mode', [0xff4fa3, 0x5fd3ff, 0x9be83a, 0xffd21e, 0xa45cff], 'box', [['en blank lyserød dragt', 45, { color: 0xff4fa3 }], ['en kiwi-grøn dragt', 45, { color: 0x37d43a }], ['en solgul dragt', 45, { color: 0xffc21e }], ['en lilla dragt', 45, { color: 0xa45cff }], ['en havblå dragt', 45, { color: 0x0a74ff }]]],
+  ['Isbaren', [0xff9ad0, 0xfff2b0, 0x9fe8ff, 0xffffff], 'ball', [['en is', 12, { item: 'ice' }]]],
+  ['Glas & Gadgets', [0x223040, 0x5fd3ff, 0xc8d8e8], 'screen', [['en boble-telefon', 90], ['et par trådløse høretelefoner', 60], ['en lille robot', 75]]],
+  ['Hop Sko', [0xffffff, 0xff8a1e, 0x1e8fff, 0x9be83a], 'box', [['et par hoppesko', 55], ['et par glitter-gummistøvler', 40]]],
+  ['Slikbutikken', [0xff4fa3, 0xffd21e, 0x9be83a, 0xff8a1e, 0x5fd3ff], 'ball', [['en pose vingummi', 10, { item: 'food' }], ['en slikkepind', 6, { item: 'food' }]]],
+  ['Boble Bolig', [0x5fd3ff, 0xffffff, 0x9be83a, 0xff8ac8], 'box', [['møbelkataloget', 0, { catalog: true }]]],
+  ['Legetøjsbutikken', [0xff3b3b, 0xffd21e, 0x1e8fff, 0x37d43a, 0xff4fa3], 'ball', [['en hoppebold', 15], ['en bamse', 30], ['en drage', 25]]],
+  ['Apoteket', [0xffffff, 0x37d43a, 0xdff6ff], 'bottle', [['et plaster med bobler', 8], ['noget solcreme', 22]]],
+  ['Boghandlen', [0x1e8fff, 0xff8a1e, 0xa45cff, 0x37d43a, 0xff3b3b], 'thin', [['en eventyrbog', 25], ['et tegneserieblad', 12], ['en bog om fisk', 20]]],
+  ['Blomsterbutikken', [0xff4fa3, 0xffd21e, 0xff8a1e, 0xffffff, 0xa45cff], 'ball', [['en buket solsikker', 18], ['en lille kaktus', 12]]],
+  ['Juicebar Kiwi', [0x9be83a, 0xffa21f, 0xff4fa3], 'bottle', [['en kiwi-smoothie', 15, { item: 'cup' }]]],
+  // 1. sal
+  ['Sportsbutikken', [0xff8a1e, 0xffffff, 0x1e8fff, 0x37d43a], 'ball', [['en fodbold', 25], ['et par løbesko', 60], ['en skateboard', 70]]],
+  ['Glimmer Smykker', [0xffd86a, 0xe8f4ff, 0xff9ad0], 'gem', [['en glitrende halskæde', 80], ['en ring med en boble', 50]]],
+  ['Dyrehandlen', [0xffa21f, 0x5fd3ff, 0x9be83a], 'bowl', [['en guldfisk i en glaskugle', 35], ['en hamster-legebold', 20]]],
+  ['Spil & Konsol', [0x0a74ff, 0x9be83a, 0x223040, 0xff4fa3], 'screen', [['et nyt spil', 45], ['en glas-controller', 55]]],
+  ['Hattebutikken', [0xffd21e, 0xff4fa3, 0x5fd3ff, 0xffffff], 'ball', [['en solhat', 30], ['en kasket med bobler', 25]]],
+  ['Musikbutikken', [0xff3b3b, 0x1e8fff, 0xffd21e, 0xffffff], 'bottle', [['en ukulele', 65], ['et par trommestikker', 15]]],
+  ['Parfumeriet', [0xff9ad0, 0xa45cff, 0x9fe8ff, 0xffffff], 'bottle', [['en duft af regn', 40], ['en duft af kiwi', 40]]],
+  ['Briller & Linser', [0x223040, 0x5fd3ff, 0xff4fa3, 0xffd21e], 'gem', [['et par solbriller', 35], ['et par blå briller', 45]]],
+  ['Kunstgalleriet', [0x5fd3ff, 0xff4fa3, 0x9be83a, 0xffd21e], 'thin', [['et lille maleri af havet', 70]]],
+  ['Bobleriet Café', [0xffffff, 0x9be83a, 0x5fd3ff], 'ball', [['en kakao med skum', 15, { item: 'cup' }], ['en muffin', 18, { item: 'food' }]]],
+  ['Tasker & Rygsække', [0x9fe8ff, 0xff8ac8, 0x9be83a, 0xa45cff], 'box', [['en gennemsigtig rygsæk', 50], ['en glitter-taske', 40]]],
+  // 2. sal
+  ['Elektronik', [0x223040, 0x5fd3ff, 0xffffff], 'screen', [['en fladskærm', 150], ['en MP3-afspiller', 60]]],
+  ['Kamerabutikken', [0x223040, 0xc8d8e8, 0xff4fa3], 'screen', [['et engangskamera', 35], ['et glas-kamera', 120]]],
+  ['Pladebutikken', [0xa45cff, 0x1e8fff, 0xff4fa3, 0xffd21e], 'thin', [['en CD med boblepop', 20], ['en vinylplade', 35]]],
+  ['Lampebutikken', [0xff8a1e, 0x5fd3ff, 0xff4fa3, 0x9be83a], 'gem', [['en lavalampe', 45], ['en boblelampe', 40]]],
+  ['Bubble Tea', [0xffd8a0, 0xff9ad0, 0x9be83a], 'bottle', [['en bubble tea', 16, { item: 'cup' }]]],
+  ['Hobbybutikken', [0xff3b3b, 0xffd21e, 0x1e8fff, 0x37d43a], 'thin', [['et byggesæt', 40], ['et sæt tusser', 15]]],
+  ['Sæbebutikken', [0xff9ad0, 0x9fe8ff, 0xffffff, 0xa45cff], 'ball', [['en boblesæbe', 10], ['en badebombe', 14]]],
+  ['Strandbutikken', [0xffd21e, 0x5fd3ff, 0xff8a1e, 0xffffff], 'ball', [['en badebold', 12], ['et par svømmebriller', 18]]],
+  ['Te & Kaffe', [0x8a5a2a, 0x9be83a, 0xffffff], 'bottle', [['en iste', 12, { item: 'cup' }], ['en pose te', 18]]],
+  ['Donutbaren', [0xff9ad0, 0xffd21e, 0x8a5a2a, 0xffffff], 'ball', [['en donut', 12, { item: 'food' }]]],
+  ['Gavebutikken', [0xff3b3b, 0x9be83a, 0xffd21e, 0x5fd3ff], 'box', [['et gavekort', 50], ['en gaveæske', 20]]],
 ];
+// pladserne: bagvæg (u, v) og retning ud mod midten. Fem mod nord, tre mod vest og tre mod øst på hver etage.
+const MALL_SLOTS = [...[-16, -8, 0, 8, 16].map((u) => [u, -70, 0]), ...[-55, -47, -39].map((v) => [-20, v, Math.PI / 2]), ...[-55, -47, -39].map((v) => [20, v, -Math.PI / 2])];
 function bigMall(scene) {
-  const U = 0, V = -50, w = 36, d = 34, h = 15;
+  const U = 0, V = -51, w = 40, d = 38, h = 20;
   hollow(scene, { id: 'mall', name: 'Boblemallen', u: U, v: V, w, d, h, door: 's', doorW: 7, glassRoof: true });
-  const B = batcher(), y2 = MALL_Y2;
+  const B = batcher(), y2 = MALL_Y2, y3 = MALL_Y3, FH = 6.1;
   const mats = new Map(), C = (hex, extra) => { const k = hex + (extra ? 'e' : ''); if (!mats.has(k)) mats.set(k, new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.18, clearcoat: 1, ...(extra || {}) })); return mats.get(k); };
-  // 1. sal: et galleri hele vejen rundt om det åbne midterrum
-  const slabs = [[0, -63, 36, 8], [-14.5, -46, 7, 26], [14.5, -46, 7, 26]];
-  slabs.forEach(([u, v, sw, sd]) => {
-    B.box(M.white, u, y2 - 0.2, v, sw, 0.4, sd); B.box(M.floorIn, u, y2 + 0.01, v, sw - 0.1, 0.02, sd - 0.1);
-    const [x, z] = W(u, v); upperFloors.push({ rect: { minX: x - sw / 2, maxX: x + sw / 2, minZ: z - sd / 2, maxZ: z + sd / 2 }, y: Y + y2 });
+  const tint = new THREE.MeshPhysicalMaterial({ color: 0xcfefff, transparent: true, opacity: 0.28, roughness: 0.05, clearcoat: 1, depthWrite: false });
+  // 1. og 2. sal: gallerier hele vejen rundt om det åbne midterrum
+  const slabs = [[0, -64.5, 40, 11], [-15, -45.5, 10, 27], [15, -45.5, 10, 27]];
+  [y2, y3].forEach((fy) => {
+    slabs.forEach(([u, v, sw, sd]) => {
+      B.box(M.white, u, fy - 0.2, v, sw, 0.4, sd); B.box(M.floorIn, u, fy + 0.01, v, sw - 0.1, 0.02, sd - 0.1);
+      const [x, z] = W(u, v); upperFloors.push({ rect: { minX: x - sw / 2, maxX: x + sw / 2, minZ: z - sd / 2, maxZ: z + sd / 2 }, y: Y + fy });
+    });
+    // glasrækværk med grøn håndliste (åbninger ved elevatorerne)
+    colY = [Y + fy - 1, Y + fy + 5];
+    [[-7.65, -59, 4.7, 0.1], [0, -59, 3.4, 0.1], [7.65, -59, 4.7, 0.1], [-10, -45.5, 0.1, 27], [10, -45.5, 0.1, 27]].forEach(([u, v, rw, rd]) => {
+      B.box(M.glass, u, fy + 0.55, v, Math.max(rw, 0.08), 1.1, Math.max(rd, 0.08)); B.box(M.lime, u, fy + 1.12, v, Math.max(rw, 0.18), 0.12, Math.max(rd, 0.18));
+      boxCol(...W(u, v), rw / 2 + 0.1, rd / 2 + 0.1);
+    });
   });
-  // glasrækværk med grøn håndliste, og søjler under galleriet
-  colY = [Y + y2 - 1, Y + y2 + 5];
-  [[0, -59, 22, 0.1], [-11, -46, 0.1, 26], [11, -46, 0.1, 26]].forEach(([u, v, rw, rd]) => {
-    B.box(M.glass, u, y2 + 0.55, v, Math.max(rw, 0.08), 1.1, Math.max(rd, 0.08)); B.box(M.lime, u, y2 + 1.12, v, Math.max(rw, 0.18), 0.12, Math.max(rd, 0.18));
-    boxCol(...W(u, v), rw / 2 + 0.1, rd / 2 + 0.1);
-  });
-  colY = [-5, Y + y2 - 0.5];
-  [[-11, -59], [11, -59], [-11, -47], [11, -47], [-11, -35], [11, -35]].forEach(([u, v]) => { B.cyl(M.white, u, y2 / 2, v, 0.35, 0.35, y2, 16); circCol(...W(u, v), 0.45); });
+  colY = [-5, Y + y3 - 0.5];
+  [[-10, -59], [10, -59], [-10, -47], [10, -47], [-10, -33.5], [10, -33.5]].forEach(([u, v]) => { B.cyl(M.white, u, y3 / 2, v, 0.35, 0.35, y3, 16); circCol(...W(u, v), 0.45); });
   colY = null;
-  // glaselevator mellem stueetagen og 1. sal
-  { const [ex, ez] = W(0, -58.5);
-    B.add(M.glass, new THREE.CylinderGeometry(1.45, 1.45, y2 + 3.4, 28, 1, true).translate(ex, Y + (y2 + 3.4) / 2, ez));
-    B.add(M.white, new THREE.CylinderGeometry(1.6, 1.6, 0.35, 28).translate(ex, Y + y2 + 3.5, ez));
-    B.add(M.lime, new THREE.TorusGeometry(1.5, 0.08, 8, 40).rotateX(Math.PI / 2).translate(ex, Y + y2 + 0.3, ez));
+  // to glaselevatorer: én til 1. sal og én til 2. sal
+  [[-3.5, y2, 1], [3.5, y3, 2]].forEach(([eu, fy, no]) => {
+    const [ex, ez] = W(eu, -57.3), hh = fy + 3.4;
+    B.add(M.glass, new THREE.CylinderGeometry(1.45, 1.45, hh, 28, 1, true).translate(ex, Y + hh / 2, ez));
+    B.add(M.white, new THREE.CylinderGeometry(1.6, 1.6, 0.35, 28).translate(ex, Y + hh + 0.1, ez));
+    [y2, y3].filter((q) => q <= fy).forEach((q) => B.add(M.lime, new THREE.TorusGeometry(1.5, 0.08, 8, 40).rotateX(Math.PI / 2).translate(ex, Y + q + 0.3, ez)));
     circCol(ex, ez, 1.5);
-    elevators.push({ name: 'Boblemallen', lobby: W(0, -56.2), flat: W(0, -60.8), shaft: [ex, ez], floorY: Y + y2, floorNo: 1, fh: y2, base: Y + y2, y0: Y, home: false }); }
-  // butikkerne
-  MALL_SHOPS.forEach(([name, cols, kind, items, floor, u, v, face]) => {
-    const yb = floor ? y2 : 0, f = [Math.sin(face), Math.cos(face)], s2 = [Math.cos(face), -Math.sin(face)];
+    elevators.push({ name: 'Boblemallen', lobby: W(eu, -55), flat: W(eu, -59.8), shaft: [ex, ez], floorY: Y + fy, floorNo: no, fh: y2, base: Y + y2, y0: Y, home: false,
+      upText: `E: Tag elevatoren op til ${no}. sal`, downText: 'E: Tag elevatoren ned til stueetagen' });
+  });
+  // butikkerne: hver er et rigtigt rum med vægge, glasfacade og en dør ud mod midten
+  const prod = (kind, m, pu, pv, py, face) => {
+    if (kind === 'ball') B.ball(m, pu, py + 0.15, pv, 0.2);
+    else if (kind === 'thin') B.add(m, new THREE.BoxGeometry(0.12, 0.5, 0.35).rotateY(face).translate(...W(pu, pv).flatMap((q, i) => (i ? [Y + py + 0.25, q] : [q]))));
+    else if (kind === 'screen') B.add(Math.round(py * 2) % 2 ? C(0x223040) : C(0x5fd3ff, { emissive: 0x2a8fd0, emissiveIntensity: 0.8 }), new THREE.BoxGeometry(0.5, 0.35, 0.06).rotateY(face).translate(...W(pu, pv).flatMap((q, i) => (i ? [Y + py + 0.2, q] : [q]))));
+    else if (kind === 'bottle') B.cyl(m, pu, py + 0.2, pv, 0.1, 0.12, 0.4, 10);
+    else if (kind === 'gem') B.ball(C(m.color.getHex(), { metalness: 0.9, roughness: 0.1 }), pu, py + 0.12, pv, 0.12);
+    else if (kind === 'bowl') { B.ball(M.glass, pu, py + 0.22, pv, 0.22); B.ball(C(0xffa21f), pu, py + 0.2, pv, 0.07); }
+    else B.add(m, new THREE.BoxGeometry(0.45, 0.45, 0.4).rotateY(face).translate(...W(pu, pv).flatMap((q, i) => (i ? [Y + py + 0.22, q] : [q]))));
+  };
+  MALL_SHOPS.forEach(([name, cols, kind, items], i) => {
+    const floor = Math.floor(i / MALL_SLOTS.length), [u, v, face] = MALL_SLOTS[i % MALL_SLOTS.length];
+    const yb = [0, y2, y3][floor], f = [Math.sin(face), Math.cos(face)], s2 = [Math.cos(face), -Math.sin(face)];
     const at = (fw, sd) => [u + f[0] * fw + s2[0] * sd, v + f[1] * fw + s2[1] * sd];
-    const c0 = C(cols[0]);
-    colY = floor ? [Y + y2 - 1, Y + y2 + 5] : [-5, Y + y2 - 0.5];
-    // farvet gulv, disk, hylde bagved og skilt
-    B.add(C(cols[1 % cols.length]), new THREE.BoxGeometry(6.2, 0.03, 4.6).rotateY(face).translate(...W(...at(-0.4, 0)).flatMap((q, i) => (i ? [Y + yb + 0.04, q] : [q]))));
-    B.add(M.white, new THREE.BoxGeometry(3.4, 1.1, 0.9).rotateY(face).translate(...W(u, v).flatMap((q, i) => (i ? [Y + yb + 0.55, q] : [q]))));
-    B.add(c0, new THREE.BoxGeometry(3.44, 0.16, 0.94).rotateY(face).translate(...W(u, v).flatMap((q, i) => (i ? [Y + yb + 1.02, q] : [q]))));
-    const sh = at(-2.2, 0);
-    B.add(M.white, new THREE.BoxGeometry(5, 2.6, 0.6).rotateY(face).translate(...W(...sh).flatMap((q, i) => (i ? [Y + yb + 1.3, q] : [q]))));
-    boxCol(...W(u, v), Math.abs(f[1]) * 1.7 + Math.abs(f[0]) * 0.45, Math.abs(f[0]) * 1.7 + Math.abs(f[1]) * 0.45);
-    boxCol(...W(...sh), Math.abs(f[1]) * 2.5 + Math.abs(f[0]) * 0.3, Math.abs(f[0]) * 2.5 + Math.abs(f[1]) * 0.3);
-    for (let row = 0; row < 3; row++) for (let k = 0; k < 7; k++) {
-      const [pu, pv] = at(-1.95, -2.1 + k * 0.7), py = yb + 0.5 + row * 0.8, m = C(cols[(k + row) % cols.length]);
-      if (kind === 'ball') B.ball(m, pu, py + 0.15, pv, 0.2);
-      else if (kind === 'thin') B.add(m, new THREE.BoxGeometry(0.12, 0.5, 0.35).rotateY(face).translate(...W(pu, pv).flatMap((q, i) => (i ? [Y + py + 0.25, q] : [q]))));
-      else if (kind === 'screen') B.add(row % 2 ? C(0x223040) : C(0x5fd3ff, { emissive: 0x2a8fd0, emissiveIntensity: 0.8 }), new THREE.BoxGeometry(0.5, 0.35, 0.06).rotateY(face).translate(...W(pu, pv).flatMap((q, i) => (i ? [Y + py + 0.2, q] : [q]))));
-      else if (kind === 'bottle') B.cyl(m, pu, py + 0.2, pv, 0.1, 0.12, 0.4, 10);
-      else if (kind === 'gem') B.ball(C(cols[k % cols.length], { metalness: 0.9, roughness: 0.1 }), pu, py + 0.12, pv, 0.12);
-      else if (kind === 'bowl') { B.ball(M.glass, pu, py + 0.22, pv, 0.22); if (k % 2) B.ball(C(0xffa21f), pu, py + 0.2, pv, 0.07); }
-      else B.add(m, new THREE.BoxGeometry(0.45, 0.45, 0.4).rotateY(face).translate(...W(pu, pv).flatMap((q, i) => (i ? [Y + py + 0.22, q] : [q]))));
-    }
-    // en lille udstilling ved siden af disken
-    const [du, dv] = at(0.6, 2.4); B.cyl(M.white, du, yb + 0.4, dv, 0.45, 0.5, 0.8, 20); B.ball(C(cols[0]), du, yb + 1.15, dv, 0.35);
-    circCol(...W(du, dv), 0.55);
-    const sign = signMesh(name); const [sx, sz] = W(...at(-2.45, 0)); sign.position.set(sx, Y + yb + 3.3, sz); sign.rotation.y = face; sign.scale.setScalar(0.62); scene.add(sign);
+    const bx = (mat, fw, sd, y, ls, hh, lf) => B.add(mat, new THREE.BoxGeometry(ls, hh, lf).rotateY(face).translate(...W(...at(fw, sd)).flatMap((q, k) => (k ? [Y + yb + y, q] : [q]))));
+    const col = (fw, sd, ls, lf) => boxCol(...W(...at(fw, sd)), Math.abs(s2[0]) * ls / 2 + Math.abs(f[0]) * lf / 2, Math.abs(s2[1]) * ls / 2 + Math.abs(f[1]) * lf / 2);
+    const c0 = C(cols[0]), c1 = C(cols[1 % cols.length]);
+    colY = floor ? [Y + yb - 1, Y + yb + 5] : [-5, Y + y2 - 0.5];
+    // gulv, sidevægge, glasfacade med dør, og et farvet bånd over døren
+    bx(c1, 3.35, 0, 0.04, 7.8, 0.03, 6.3);
+    [-3.95, 3.95].forEach((sd) => { bx(M.white, 3.35, sd, FH / 2, 0.14, FH, 6.3); col(3.35, sd, 0.2, 6.3); });
+    [-2.7, 2.7].forEach((sd) => { bx(tint, 6.5, sd, FH / 2, 2.6, FH, 0.08); col(6.5, sd, 2.6, 0.2); });
+    bx(tint, 6.5, 0, 3.3 + (FH - 3.3) / 2, 2.8, FH - 3.3, 0.08);
+    bx(c0, 6.56, 0, 3.55, 7.9, 0.5, 0.14);
+    [-1.4, 1.4].forEach((sd) => bx(M.lime, 6.52, sd, 1.55, 0.14, 3.1, 0.16)); bx(M.lime, 6.52, 0, 3.1, 2.94, 0.14, 0.16);
+    bx(C(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 3.35, 0, FH - 0.08, 5.6, 0.06, 0.5);   // lys i loftet
+    // bagvæg med hylder, disken, og reoler langs siderne
+    bx(M.white, 0.55, 0, 1.4, 7.2, 2.8, 0.6); col(0.55, 0, 7.2, 0.7);
+    bx(c0, 0.9, 0, 2.95, 7.2, 0.2, 0.12);
+    for (let row = 0; row < 3; row++) for (let k = 0; k < 9; k++) { const [pu, pv] = at(0.95, -3.2 + k * 0.8); prod(kind, C(cols[(k + row) % cols.length]), pu, pv, yb + 0.45 + row * 0.85, face); }
+    bx(M.white, 2.6, 0, 0.55, 3.4, 1.1, 0.9); bx(c0, 2.6, 0, 1.02, 3.44, 0.16, 0.94); col(2.6, 0, 3.4, 0.9);
+    bx(C(0x223040), 2.4, 1.1, 1.25, 0.4, 0.3, 0.3);   // kasseapparat
+    [-3.45, 3.45].forEach((sd) => {
+      bx(M.white, 4.4, sd, 0.9, 0.55, 1.8, 2.6); col(4.4, sd, 0.6, 2.6);
+      for (let row = 0; row < 2; row++) for (let k = 0; k < 3; k++) { const [pu, pv] = at(3.6 + k * 0.8, sd - Math.sign(sd) * 0.1); prod(kind, C(cols[(k + row + 1) % cols.length]), pu, pv, yb + 0.5 + row * 0.75, face + Math.PI / 2); }
+    });
+    const sign = signMesh(name); const [sx, sz] = W(...at(6.65, 0)); sign.position.set(sx, Y + yb + 4.5, sz); sign.rotation.y = face; sign.scale.setScalar(0.6); scene.add(sign);
     colY = null;
-    // personale bag disken og et sted at handle foran den
-    const [stu, stv] = at(-1.05, 0), [cu, cv] = at(1.6, 0);
-    poi('staff', name, stu, stv, face, { building: 'mall', ...(floor ? { y: Y + y2 } : {}) });
-    if (!floor) poi('shop', name, cu, cv, face + Math.PI, { building: 'mall' });
+    // personale bag disken, og et sted at handle foran den (man går ind ad døren)
+    const [stu, stv] = at(1.7, 0), [cu, cv] = at(3.9, 0), out = W(...at(8.2, 0)), door = W(...at(6.5, 0));
+    poi('staff', name, stu, stv, face, { building: 'mall', ...(floor ? { y: Y + yb } : {}) });
+    if (!floor) {
+      poi('shop', name, cu, cv, face + Math.PI, { building: 'mall', via: [out, door] });
+      [-1, 1].forEach((sg) => { const [lu, lv] = at(4.6, sg * 2.4), dir = [s2[0] * sg, s2[1] * sg]; poi('look', name, lu, lv, Math.atan2(dir[0], dir[1]), { building: 'mall', via: [out, door] }); });
+    }
     const [cx, cz] = W(cu, cv);
     shopCounters.push({ x: cx, z: cz, y: Y + yb, name, items, k: 0, staff: W(stu, stv), face });
   });
   // stueetagen: food court, frugtbod, akvarie, sofaer og planter i det åbne midterrum
-  [[-6.5, -54], [-6.5, -49], [6.5, -54], [6.5, -49]].forEach(([u, v]) => cafeTable(scene, u, v, 'food courten', 'mall', 'mall'));
-  fruitStall(scene, 5, -41.5, 'frugtboden i mallen');
+  [[-6.5, -52], [-6.5, -47], [6.5, -52], [6.5, -47]].forEach(([u, v]) => cafeTable(scene, u, v, 'food courten', 'mall', 'mall'));
+  fruitStall(scene, 5, -40.5, 'frugtboden i mallen');
   pois.filter((p) => p.place === 'frugtboden i mallen').forEach((p) => { p.building = 'mall'; p.counter = { item: 'food', group: 'mall', what: 'et æble' }; });
-  { const [ax, az] = W(-5, -41.5);
+  { const [ax, az] = W(-5, -40.5);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.2, 32), M.white); ped.position.set(ax, Y + 0.6, az);
     const aq = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 20), new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, transmission: 1, thickness: 0.5, roughness: 0, clearcoat: 1, transparent: true }));
     aq.position.set(ax, Y + 3.3, az);
@@ -1061,19 +1148,22 @@ function bigMall(scene) {
       fish.add(fb, tail); fish.userData.dyn = true; scene.add(fish);
       fishes.push({ fish, c: aq.position.clone(), r: rand(0.5, 1.5), y: rand(-1.1, 1.1), sp: rand(0.4, 1) * (Math.random() < 0.5 ? 1 : -1), ph: rand(0, 6) });
     }
-    [0, 2, 4].forEach((a) => poi('look', 'akvariet', -5 + Math.sin(a) * 3.4, -41.5 + Math.cos(a) * 3.4, a + Math.PI, { building: 'mall' })); }
-  [[-7.5, -36], [7.5, -36]].forEach(([u, v]) => { const [x, z] = W(u, v); B.box(M.white, u, 0.35, v, 2.4, 0.7, 1); B.box(C(0x5fd3ff), u, 0.85, v - 0.35, 2.4, 0.6, 0.3); boxCol(x, z, 1.2, 0.5);
+    [0, 2, 4].forEach((a) => poi('look', 'akvariet', -5 + Math.sin(a) * 3.4, -40.5 + Math.cos(a) * 3.4, a + Math.PI, { building: 'mall' })); }
+  [[-6, -35.5], [6, -35.5]].forEach(([u, v]) => { const [x, z] = W(u, v); B.box(M.white, u, 0.35, v, 2.4, 0.7, 1); B.box(C(0x5fd3ff), u, 0.85, v - 0.35, 2.4, 0.6, 0.3); boxCol(x, z, 1.2, 0.5);
     poi('sit', 'Boblemallen', u - 0.5, v + 0.25, 0, { seat: true, building: 'mall', sh: 0.7 }); poi('sit', 'Boblemallen', u + 0.5, v + 0.25, 0, { seat: true, building: 'mall', sh: 0.7 }); });
-  plantPot(scene, -9.3, -57.3, 0.7); plantPot(scene, 9.3, -57.3, 0.7);
-  // 1. sal: sofaer ved rækværket og store reklameskærme på bagvæggen
-  [[-14.5, -35.5], [14.5, -35.5]].forEach(([u, v]) => { B.box(M.white, u, y2 + 0.35, v, 2.4, 0.7, 1); B.box(C(0xff8ac8), u, y2 + 0.85, v + 0.35, 2.4, 0.6, 0.3);
-    colY = [Y + y2 - 1, Y + y2 + 5]; boxCol(...W(u, v), 1.2, 0.5); colY = null;
-    [-0.5, 0.5].forEach((o) => { const [x, z] = W(u + o, v - 0.25); upperSeats.push({ x, z, y: Y + y2, face: Math.PI, seat: true, sh: 0.7, place: 'sofaen i mallen' }); }); });
-  [-11, 0, 11].forEach((ou) => { const s = makeScreen(7, 2.6, Math.floor(rand(0, 7))); const [x, z] = W(ou, -66.6); s.position.set(x, Y + 12, z); scene.add(s); });
-  for (let i = 0; i < 12; i++) {
-    const [bx, bz] = W(rand(-9, 9), rand(-56, -38));
+  plantPot(scene, -8.6, -57.6, 0.7); plantPot(scene, 8.6, -57.6, 0.7);
+  // 1. og 2. sal: sofaer i gallerierne
+  [y2, y3].forEach((fy) => [[-15, -34.5], [15, -34.5]].forEach(([u, v]) => { B.box(M.white, u, fy + 0.35, v, 2.4, 0.7, 1); B.box(C(fy > 10 ? 0x9be83a : 0xff8ac8), u, fy + 0.85, v + 0.35, 2.4, 0.6, 0.3);
+    colY = [Y + fy - 1, Y + fy + 5]; boxCol(...W(u, v), 1.2, 0.5); colY = null;
+    [-0.5, 0.5].forEach((o) => { const [x, z] = W(u + o, v - 0.25); upperSeats.push({ x, z, y: Y + fy, face: Math.PI, seat: true, sh: 0.7, place: 'sofaen i mallen' }); }); }));
+  // en stor skærm-terning, der hænger over midterrummet
+  { const [x, z] = W(0, -46);
+    [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((r, k) => { const s = makeScreen(5, 2.8, k + 2); s.position.set(x + Math.sin(r) * 2.5, Y + 16.5, z + Math.cos(r) * 2.5); s.rotation.y = r; scene.add(s); });
+    B.box(M.white, 0, 18.1, -46, 5.2, 0.3, 5.2); B.box(M.white, 0, 14.9, -46, 5.2, 0.3, 5.2); B.cyl(M.white, 0, 19.2, -46, 0.06, 0.06, 2, 6); }
+  for (let i = 0; i < 14; i++) {
+    const [bx2, bz] = W(rand(-9, 9), rand(-57, -36));
     const b = new THREE.Mesh(new THREE.SphereGeometry(rand(0.4, 1), 24, 12), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, roughness: 0, iridescence: 1, thickness: 0.1, transparent: true }));
-    b.position.set(bx, Y + rand(8, 13.5), bz); scene.add(b);
+    b.position.set(bx2, Y + rand(7, 14), bz); scene.add(b);
   }
   B.flush(scene);
 }
@@ -1103,7 +1193,7 @@ function shelter(scene, u, v, face, i, name) {
   return [x + fx * 1.6, z + fz * 1.6];
 }
 function busStops(scene) {
-  [[-19, -40, -Math.PI / 2], [19, 38, Math.PI / 2], [-40, 19, 0], [40, -19, Math.PI]].forEach(([u, v, face], i) => shelter(scene, u, v, face, i));
+  [[19, 38, Math.PI / 2], [-40, 19, 0], [40, -19, Math.PI]].forEach(([u, v, face], i) => shelter(scene, u, v, face, i + 1));   // (ved mallens vestside er der ikke plads længere)
   [['Pladsen', [-7, 26.9], [-7, 31, Math.PI]], ['Stranden', [146.9, 3], [151.5, 3, -Math.PI / 2]],
     ['Boblemallen', [-6.5, -26.9], [-6.5, -30.5, 0]], ['Caféen', [-76.9, 14.5], [-81, 14.5, Math.PI / 2]]].forEach(([name, lane, [u, v, face]], i) => {
     const walk = shelter(scene, u, v, face, i + 4, name);
@@ -1322,6 +1412,7 @@ function monorail(scene) {
     cars.forEach(({ g, off, tr }) => { const p = trackPos(tr.s - off); g.position.set(p.x, Y + H + 2.2, p.z); g.rotation.y = p.ang; });
   };
 }
+export let metro = null;
 export const blockers = [];  // busser, som bilerne holder tilbage for
 
 // ---------- Byg det hele ----------
@@ -1331,6 +1422,14 @@ export function buildCity(scene) {
   busStops(scene);
   outerRoads(scene);
   late.forEach((f) => f());
+  const isFree = (u, v, r) => {
+    if (LINES.some((L) => Math.abs(u - L) < ROAD_HW + r || Math.abs(v - L) < ROAD_HW + r)) return false;
+    const [x, z] = W(u, v);
+    if (buildings.some((b) => !b.floorY && x > b.rect.minX - r && x < b.rect.maxX + r && z > b.rect.minZ - r && z < b.rect.maxZ + r)) return false;
+    return !colliders.some((c) => !c.off && (c.y0 === undefined || c.y0 < Y + 3) && (c.type === 'circle' ? Math.hypot(x - c.x, z - c.z) < c.r + r
+      : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r));
+  };
+  metro = buildMetro(scene, { W, Y, M, colliders, buildings, signMesh, isFree });
   const train = monorail(scene);
   const waterLife = addCityWater(scene, { water: M.water, spots: waterSpots, low: (() => { try { return localStorage.getItem('fruitarea-grafik') === 'low'; } catch { return false; } })() });
   // biler: hver bil kører ad én vej og kommer ind fra den anden side
@@ -1358,7 +1457,8 @@ export function buildCity(scene) {
     }
     train();
     waterLife(dt, t);
-    for (const sp of spinners) { if (sp.blink) sp.o.visible = Math.sin(t * 3) > 0; else if (sp.axis === 'y') sp.o.rotation.y += dt * 25 * sp.sp; else sp.o.rotation.z += dt * sp.sp; }
+    metro.update(dt, t);
+    for (const sp of spinners) { if (sp.rise) { for (const b of sp.rise) { b.position.y += dt * (0.4 + (b.id % 5) * 0.12); if (b.position.y > sp.h) b.position.y = 0; } } else if (sp.blink) sp.o.visible = Math.sin(t * 3) > 0; else if (sp.axis === 'y') sp.o.rotation.y += dt * 25 * sp.sp; else sp.o.rotation.z += dt * sp.sp; }
     fishes.forEach((f) => { const a = t * f.sp + f.ph; f.fish.position.set(f.c.x + Math.cos(a) * f.r, f.c.y + f.y + Math.sin(t + f.ph) * 0.2, f.c.z + Math.sin(a) * f.r); f.fish.rotation.y = -a + (f.sp > 0 ? 0 : Math.PI); });
     adClock += dt; if (adClock > 0.25) { adClock = 0; let n = 0; for (const s of screens) { s.obj.getWorldPosition(_sp); if (_sp.distanceToSquared(player.position) < 3600 && n < 6) { s.draw(t); n++; } } }
   };

@@ -12,9 +12,10 @@ import { buildTransit } from './transit.js';
 import { addWeather, weather } from './weather.js';
 import { addNPCs } from './npc.js';
 import { cheapenMaterials, freezeStatic, loadQuality, saveQuality } from './perf.js';
-import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools, doors } from './city.js';
+import { buildCity, colliders, pushOut, buildings, insideBuilding, cityLocal, pois, playerHome, makeCar, markCollidersDirty, upperFloors, elevators, flowerBeds, places, shopCounters, upperSeats, homeFlats, pools, doors, metro } from './city.js';
 import { buildWorkplaces, hires, wageAt, xpNeed, bonusAt, LEVEL_NAMES, MAX_LEVEL, fmtTime, fmtKr } from './jobs.js';
 import { createMap } from './map.js';
+import { undergrounds } from './metro.js';
 import { addSkyLife } from './skylife.js';
 import { createFurnishers, CATALOG, CATS, byId, SCREEN } from './furnish.js';
 import { createService } from './jobplay.js';
@@ -68,6 +69,11 @@ const weatherFx = addWeather(scene, { sky: skyMat, sun, hemi, renderer });
 const plot = buildPlot(scene);
 // Spilleren kan stå på gulve oppe i tårnene (din lejlighed) og på fundamentet til dit drømmehus
 function playerFloor(x, z, y) {
+  if (y < CITY.y - 5 && undergrounds.length) {   // nede i metroen
+    let best = undergrounds[0], bd = Infinity;
+    for (const u of undergrounds) { const d = Math.hypot(x - (u.rect.minX + u.rect.maxX) / 2, z - (u.rect.minZ + u.rect.maxZ) / 2); if (d < bd) { bd = d; best = u; } }
+    return best.y;
+  }
   let g = floorAt(x, z);
   for (const f of upperFloors) if (x > f.rect.minX && x < f.rect.maxX && z > f.rect.minZ && z < f.rect.maxZ && y > f.y - 1.2) g = Math.max(g, f.y);
   return g;
@@ -386,6 +392,12 @@ function furnKey(k) {
   if (k === 'r' && furn.inFlat(player.position)) { const n = furn.nearest(player.position); if (n) { standUp(); furn.pickUp(n.e, player.position); save(); toast(`Du løftede ${n.name.toLowerCase()}. E: stil · R: drej · Q: læg på lager`); } }
 }
 function toast(text) { if (!text) return; $('toast').textContent = text; $('toast').classList.add('show'); toastT = 2.8; }
+function metroGo(pos, msg, ride) {
+  const doIt = () => { player.position.set(...pos); vel.set(0, 0, 0); standUp(); camera.position.set(pos[0], pos[1] + 3, pos[2] + 5); if (msg) toast(msg); };
+  if (!ride) { doIt(); return; }
+  $('fade').classList.add('show'); toast('🚇 Metroen kører …');
+  setTimeout(() => { doIt(); setTimeout(() => $('fade').classList.remove('show'), 300); }, 1400);
+}
 function standUp() { if (seat && seat.occupied === 'player') seat.occupied = null; seat = null; }
 function take(item, name) { carry = item; carryName = name || ITEM_NAMES[item]; holdItem(playerFig, carry); }
 const near2 = (x, z, r) => Math.hypot(x - player.position.x, z - player.position.z) < r;
@@ -447,6 +459,7 @@ function currentAction() {
   const t = transit.prompt(player);
   if (t || transit.riding()) return t;
   const P = player.position, D = playerHome.door, fy = P.y - 0.7;
+  { const m = metro && !seat && !furn.placing() && metro.action(P, metroGo); if (m) return m; }
   const here = (p) => (p[2] !== undefined ? Math.abs(fy - p[2]) < 1.5 : fy < CITY.y + 3);
   if (furn.placing()) { const it = furn.placing(); return { text: `E: Stil ${it.name.toLowerCase()} her · R: Drej · Q: Læg på lager`, run: () => { if (!furn.confirm()) return 'Der er ikke plads her. Prøv et andet sted.'; save(); return `${it.name} står nu i din lejlighed.`; } }; }
   if (working) { const a = service.action(P); if (a) return a; }
@@ -737,4 +750,4 @@ addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 // lille hjælper til test i konsollen
-window.__fa = { colliders, buildings, shopCounters, pois, doors, map, guide: () => guide, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };
+window.__fa = { metro: () => metro, colliders, buildings, shopCounters, pois, doors, map, guide: () => guide, phone, party, service, watching: () => watching, homeFlats, owned, plot, setMoney, job: () => employer, shift: () => shift, task: () => task, working: () => !!working, workplaces, furn, stock, jobInteract, toggleCatalog, furnKey, lift: () => lift, elevators, money: () => money, player, transit, weatherFx, weather, keys, driving: () => driving && driving.speed, playerHome, seatInfo: () => seat && seat.place, carry: () => carry, interact, cam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; }, action: () => action && action.text };

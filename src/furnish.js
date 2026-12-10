@@ -4,7 +4,7 @@ import { colliders, markCollidersDirty, playerHome, homeFlats } from './city.js'
 
 // cat: stue, kok, sov, bad, leg, pynt · base: hvilken model · col: farven
 const COL = { blå: 0x5fd3ff, lyserød: 0xff8ac8, lime: 0x9be83a, gul: 0xffd21e, lilla: 0xa45cff, orange: 0xff8a1e, hvid: 0xf7fbff, mint: 0x7ff0c8 };
-export const CATS = [['alle', 'Alle'], ['stue', '🛋 Stue'], ['kok', '🍽 Køkken'], ['sov', '🛏 Sove'], ['bad', '🛁 Bad'], ['leg', '🎮 Leg'], ['pynt', '🌿 Pynt']];
+export const CATS = [['alle', 'Alle'], ['stue', '🛋 Stue'], ['kok', '🍽 Køkken'], ['sov', '🛏 Sove'], ['bad', '🛁 Bad'], ['leg', '🎮 Leg'], ['y2k', '✨ Y2K'], ['pynt', '🌿 Pynt']];
 export const CATALOG = [
   { id: 'sofa', base: 'sofa', col: COL.blå, cat: 'stue', icon: '🛋', name: 'Blå boblesofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
   { id: 'sofa-pink', base: 'sofa', col: COL.lyserød, cat: 'stue', icon: '🛋', name: 'Lyserød boblesofa', price: 120, w: 3.2, d: 1.2, seats: [[-0.7, 0.15, 0], [0.7, 0.15, 0]], sh: 0.72 },
@@ -50,6 +50,14 @@ export const CATALOG = [
   { id: 'jukebox', base: 'jukebox', cat: 'leg', icon: '🎵', name: 'Jukeboks', price: 150, w: 1.0, d: 0.8 },
   { id: 'desk', base: 'desk', cat: 'leg', icon: '💻', name: 'Gamerbord med computer', price: 150, w: 2.0, d: 1.5, seats: [[0, 0.35, Math.PI]], sh: 0.55 },
   { id: 'scope', base: 'scope', cat: 'leg', icon: '🔭', name: 'Stjernekikkert', price: 120, w: 1.0, d: 1.0 },
+  { id: 'bpc', base: 'bpc', col: 0x3fc8ff, cat: 'y2k', icon: '🖥', name: 'Gennemsigtig boble-computer', price: 180, w: 1.4, d: 1.0, seats: [[0, 0.75, Math.PI]], sh: 0.55 },
+  { id: 'bpc-pink', base: 'bpc', col: 0xff6fb5, cat: 'y2k', icon: '🖥', name: 'Lyserød boble-computer', price: 180, w: 1.4, d: 1.0, seats: [[0, 0.75, Math.PI]], sh: 0.55 },
+  { id: 'inflate', base: 'inflate', col: 0xff8ac8, cat: 'y2k', icon: '🎈', name: 'Oppustelig glassofa', price: 95, w: 2.6, d: 1.3, seats: [[-0.55, 0.1, 0], [0.55, 0.1, 0]], sh: 0.55 },
+  { id: 'inflate-blue', base: 'inflate', col: 0x5fd3ff, cat: 'y2k', icon: '🎈', name: 'Oppustelig lænestol', price: 60, w: 1.4, d: 1.3, seats: [[0, 0.1, 0]], sh: 0.55, small: true },
+  { id: 'btube', base: 'btube', col: 0x3fc8ff, cat: 'y2k', icon: '🫧', name: 'Boblesøjle med lys', price: 120, w: 0.9, d: 0.9 },
+  { id: 'chrome', base: 'chrome', cat: 'y2k', icon: '🔮', name: 'Kromkugle på søjle', price: 70, w: 0.9, d: 0.9 },
+  { id: 'cd', base: 'cd', cat: 'y2k', icon: '💿', name: 'CD-tårn i glas', price: 45, w: 0.7, d: 0.7 },
+  { id: 'phone', base: 'phone', col: 0x9be83a, cat: 'y2k', icon: '☎️', name: 'Gennemsigtig telefon på bord', price: 40, w: 0.8, d: 0.8 },
   { id: 'plant', base: 'plant', cat: 'pynt', icon: '🪴', name: 'Stor plante', price: 25, w: 1, d: 1 },
   { id: 'palm', base: 'palm', cat: 'pynt', icon: '🌴', name: 'Palme i krukke', price: 45, w: 1.2, d: 1.2 },
   { id: 'flowers', base: 'flowers', cat: 'pynt', icon: '🌼', name: 'Margueritter i vase', price: 20, w: 0.7, d: 0.7 },
@@ -121,6 +129,20 @@ function buildMesh(id) {
       add(new THREE.SphereGeometry(0.2, 16, 12), P(0x37d43a), 0, 1.25, 0); break;
     case 'rug': add(new THREE.CircleGeometry(1.7, 40), P(c), 0, 0.03, 0).rotation.x = -Math.PI / 2;
       add(new THREE.RingGeometry(1.2, 1.35, 40), P(0xffffff), 0, 0.04, 0).rotation.x = -Math.PI / 2; break;
+    case 'bpc': box(1.4, 0.06, 0.8, W, 0, 0.76, -0.1); [[-0.6, -0.4], [0.6, -0.4], [-0.6, 0.25], [0.6, 0.25]].forEach(([x, z]) => cyl(0.03, 0.03, 0.76, chrome, x, 0.38, z, 8));
+      add(new THREE.SphereGeometry(0.42, 22, 16), P(c, { transparent: true, opacity: 0.55, roughness: 0 }), 0, 1.25, -0.25).scale.set(1.1, 1, 0.95);
+      add(new THREE.PlaneGeometry(0.5, 0.38), SCREEN, 0, 1.28, 0.15); box(0.6, 0.03, 0.2, P(c, { transparent: true, opacity: 0.7 }), 0, 0.81, 0.15); ball(0.07, P(c), 0.45, 0.83, 0.15);
+      cyl(0.28, 0.26, 0.1, P(c, { transparent: true, opacity: 0.7 }), 0, 0.45, 0.75); cyl(0.04, 0.04, 0.4, chrome, 0, 0.22, 0.75, 8); break;
+    case 'inflate': { const k = item.small ? 1 : 2, wd = k * 1.2; [-0.45, 0.45].forEach((z, i) => { const t = add(new THREE.CapsuleGeometry(0.28, wd - 0.3, 8, 16), P(c, { transparent: true, opacity: 0.6, roughness: 0 }), 0, 0.3 + i * 0.5, z - 0.1 + i * -0.0); t.rotation.z = Math.PI / 2; });
+      [-wd / 2, wd / 2].forEach((x) => add(new THREE.CapsuleGeometry(0.22, 0.5, 8, 12), P(c, { transparent: true, opacity: 0.6, roughness: 0 }), x, 0.5, 0).rotation.x = Math.PI / 2);
+      add(new THREE.CapsuleGeometry(0.28, wd - 0.3, 8, 16), P(c, { transparent: true, opacity: 0.6, roughness: 0 }), 0, 0.3, 0.4).rotation.z = Math.PI / 2; break; }
+    case 'btube': cyl(0.4, 0.45, 0.3, W, 0, 0.15, 0); cyl(0.32, 0.32, 2.2, P(c, { transparent: true, opacity: 0.4, emissive: c, emissiveIntensity: 0.5, roughness: 0 }), 0, 1.4, 0, 24); cyl(0.38, 0.34, 0.2, W, 0, 2.6, 0);
+      for (let k = 0; k < 10; k++) ball(0.04 + (k % 3) * 0.03, P(0xffffff, { transparent: true, opacity: 0.85 }), Math.sin(k * 2.3) * 0.15, 0.4 + k * 0.2, Math.cos(k * 1.7) * 0.15); break;
+    case 'chrome': cyl(0.25, 0.35, 0.9, W, 0, 0.45, 0); ball(0.38, P(0xe8f2ff, { metalness: 1, roughness: 0.02 }), 0, 1.3, 0); break;
+    case 'cd': cyl(0.05, 0.05, 1.5, chrome, 0, 0.75, 0, 8); cyl(0.3, 0.3, 0.04, W, 0, 0.02, 0);
+      for (let k = 0; k < 12; k++) add(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 20), P(0xe8f2ff, { metalness: 1, roughness: 0.05, iridescence: 1 }), 0, 0.15 + k * 0.11, 0).rotation.z = 0.15 * Math.sin(k); break;
+    case 'phone': cyl(0.3, 0.3, 0.05, P(0xffffff, { transparent: true, opacity: 0.6 }), 0, 0.75, 0); cyl(0.04, 0.04, 0.73, chrome, 0, 0.37, 0, 8);
+      box(0.35, 0.1, 0.3, P(c, { transparent: true, opacity: 0.6, roughness: 0 }), 0, 0.83, 0); add(new THREE.CapsuleGeometry(0.04, 0.3, 6, 10), P(c, { transparent: true, opacity: 0.7 }), 0, 0.92, 0).rotation.z = Math.PI / 2; break;
     case 'rugsq': add(new THREE.PlaneGeometry(3.2, 4.2), P(c), 0, 0.03, 0).rotation.x = -Math.PI / 2;
       add(new THREE.PlaneGeometry(2.6, 3.6), P(0xffffff), 0, 0.035, 0).rotation.x = -Math.PI / 2; add(new THREE.PlaneGeometry(2.4, 3.4), P(c), 0, 0.04, 0).rotation.x = -Math.PI / 2; break;
     case 'corner': box(3.4, 0.45, 1.1, W, 0, 0.25, -0.95); box(3.2, 0.18, 1.0, P(c), 0.1, 0.56, -0.9); box(3.4, 0.75, 0.25, P(c), 0, 0.85, -1.4);
@@ -243,7 +265,7 @@ function createFurnisher(scene, flat) {
     const toBack = Math.atan2(back[0], back[1]), toFront = Math.atan2(-back[0], -back[1]);
     const sc = Math.min(-1.9, -hw * 0.45), big = hw > 6;
     return [['rug', -hd + 3.1, sc, 0], ['tv', -hd + 0.5, sc, toBack], ['sofa', -hd + 5.5, sc, toFront], ['table', -hd + 3.1, sc, 0],
-      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.36), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ['night', hd - 0.5, -hw + (big ? 3.9 : 3.0), toFront], ['wardrobe', hd - 1.7, Math.min(-1.45, -hw + 5.5) - 0.45, Math.atan2(-side[0], -side[1])], ...(big ? [['plant', 2, -hw + 0.8, 0]] : []),
+      ['bed', hd - (big ? 1.6 : 2.6), -hw + (big ? 2 : 1.36), toFront], ['plant', -hd + 0.8, -hw + 0.8, 0], ['lamp', -hd + 0.7, 0.8, 0], ['night', hd - 0.5, -hw + (big ? 3.9 : 3.0), toFront], ['wardrobe', hd - 1.7, Math.min(-1.45, -hw + 5.5) - 0.45, Math.atan2(-side[0], -side[1])], ...(big ? [['plant', 2, -hw + 0.8, 0], ['bpc', -0.2, -hw + 0.9, Math.atan2(side[0], side[1])], ['inflate-blue', -hd + 3.1, -hw + 1.0, Math.atan2(side[0], side[1])]] : []), ['btube', -hd + 0.7, 1.9, 0], ['chrome', -hd + 0.7, -0.4, 0],
       ...(flat.pent ? [['dining', 1.2, 0.6, Math.atan2(side[0], side[1])], ['aquarium', -hd + 0.6, 3, toBack], ['arcade', -0.6, -hw + 0.8, Math.atan2(-side[0], -side[1])], ['chair', -hd + 3.1, -hw + 1, Math.atan2(-side[0], -side[1])], ['egg', -hd + 1.4, 1.6, toBack], ['palm', -hd + 0.9, -hw + 0.9, 0], ['piano', -hd + 2.2, hw * 0.25, toBack], ['globe', -3, 0.5, 0]] : [])]
       .map(([id, f, s2, rot]) => { const [dx, dz] = L(f, s2); return { id, dx, dz, rot }; });
   }

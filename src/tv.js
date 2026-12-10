@@ -1,6 +1,6 @@
 // Tv-kanaler til fladskærmen i din lejlighed (tegnes på et lærred, mens du ser tv)
 export const CHANNELS = ['Boble-nyhederne', 'Fiskeshowet', 'Kiwi & Co (tegnefilm)', 'Vejrudsigten'];
-const NEWS = 'Ny mall med to etager åbnet  ·  Solskin hele ugen  ·  Rekordmange frugter fundet ved floden  ·  Nye tårne i byen  ·  Fest i Himmelhuset i aften  ·  ';
+const NEWS = 'Boblemallen er nu på tre etager med 33 butikker  ·  Solskin hele ugen  ·  Rekordmange frugter fundet ved floden  ·  Nye tårne i byen  ·  Fest i Himmelhuset i aften  ·  ';
 
 export function drawChannel(g, w, h, t, ch) {
   const grd = g.createLinearGradient(0, 0, 0, h);

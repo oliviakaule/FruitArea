@@ -4,7 +4,7 @@ Et 3D-spil i **Frutiger Aero**-stil: blanke bobler, klar himmel, vand og frisk g
 
 Du vågner i **din lejlighed på 21. sal i Himmelhuset** og tager glaselevatoren ned til en stor glasby med gadenet, karréer og bygninger med luft imellem. Der kører biler i gaderne og en monorail rundt om byen, og der er busstoppesteder, reklameskærme, frugtboder, en park med sø og løbesti og tårne med grønne tagterrasser og gangbroer.
 
-Du kan gå ind i fire bygninger: **Boblemallen** (to etager med 18 butikker: tøj, sko, elektronik, legetøj, bøger, blomster, apotek, sport, smykker, dyrehandel, spil, musik, parfume, kunst, møbler, isbar og to caféer, plus food court, akvarie-globus og en glaselevator op til 1. sal), **Café Dråben** (borde, disk og terrasse), kontortårnet **Lysets Hus** (reception, kontorpladser og elevatorer) og lejlighedshuset **Boblehusene** (stue med tv, køkken med spisebord, soveværelse og spillerum med arkademaskine).
+Du kan gå ind i fire bygninger: **Boblemallen** (tre etager med 33 rigtige butikker med vægge, glasfacade og dør, fx tøj, sko, slik, elektronik, kamera, plader, lamper, legetøj, bøger, blomster, apotek, sport, smykker, briller, tasker, dyrehandel, spil, musik, parfume, kunst, møbler, isbar, donuts, bubble tea og caféer, plus food court, akvarie-globus, en hængende skærm-terning og to glaselevatorer til 1. og 2. sal), **Café Dråben** (borde, disk og terrasse), kontortårnet **Lysets Hus** (reception, kontorpladser og elevatorer) og lejlighedshuset **Boblehusene** (stue med tv, køkken med spisebord, soveværelse og spillerum med arkademaskine).
 
 To busser kører en rundtur gennem byen og ud til **stranden** øst for byen, og monorail-toget holder ved fire stationer. Ved stranden er der palmer, liggestole, en mole med glaspavillon, klart vand med fisk og vandmænd, vindmøller og en regnbue.
 
@@ -17,6 +17,10 @@ Byen er fuld af høje tårne (op til 150 meter), og alle bygninger bruges til no
 Du har dit **eget hus** i den vestlige del af byen, som du låser op med din nøgle, og din egen bil holder ude foran. Der står også biler ved kontoret og ved stranden, som du kan køre.
 
 Der er **dag og nat** med et ur øverst: om natten tænder gadelygterne, der kommer lys i vinduerne, og stjernerne kommer frem. Parkpassere vander blomsterbedene, og en gadefejer holder pladsen ren. Lejlighedstårnene Himmelhuset og Havehuset har lobby med reception og elevatorer, og du bor selv på 21. sal i Himmelhuset. Når du tager elevatoren, kører en glaskabine op eller ned gennem tårnet, og du kan se etagerne og byen fare forbi.
+
+**Metroen:** fem stationer med glasindgange og et M-skilt (Centrum, Strandvejen, Vestbyen, Madgaden og Mallen). Tryk **E** ved indgangen for at gå ned, stil dig på perronen når toget holder, vælg station med **R** og stig på med **E**. Stationerne står på kortet (**M**).
+
+**Byen:** høje tårne med ting på nogle af tagene (have, vindmølle, helikopterplads, antenne, skærm og kuppel), en vandfaldspark hvor vandet falder ned fra Café Dråbens tårn, og luftballoner, fugle, et luftskib, drager og droner på himlen. Lejlighederne har Y2K-pynt (boblerør, glaskugle-lamper) og kataloget har en ✨ Y2K-kategori.
 
 **Job og penge:** gå rundt i byen og spørg om job med **F**: på caféen, i Madgadens restauranter, i byens butikker og mallens butikker, i tårnenes lobby, hos parkens gartnere, som pizzabud eller på kontoret (der skal du først have niveau 3 et andet sted). Nogle steder siger nej, men spørg igen i morgen. Når du arbejder, viser panelet i højre side din løn pr. sekund, hvor længe du har arbejdet, hvad du har tjent og dit niveau. Jo mere du arbejder, jo højere niveau, og jo højere løn.
 
